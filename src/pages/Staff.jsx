@@ -1,61 +1,62 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import api from '../services/api';
-import Modal from '../components/Modal';
 import Pagination from '../components/Pagination';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import {
   Users2,
   Plus,
   Search,
   Phone,
-  Mail,
-  Briefcase,
-  GraduationCap,
   Edit2,
   Trash2,
+  Eye,
+  ChevronRight,
   CheckCircle2,
-  Clock,
-  XCircle,
+  Lock,
+  AlertCircle,
 } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 const Staff = () => {
-  const [activeTab, setActiveTab] = useState('approved'); // 'approved' or 'applications'
+  const { user, isExpired: authExpired } = useAuth();
+  const { toast } = useToast();
+  const sub = user?.subscription;
+  const isDateValid = sub?.endDate ? new Date(sub.endDate) >= new Date() : false;
+  const isExpired = sub
+    ? sub.status === 'EXPIRED' || sub.isExpired === true || !isDateValid
+    : authExpired;
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') || 'approved'; // 'approved' or 'applications'
+
+  const setActiveTab = (tab) => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'approved') {
+      next.delete('tab');
+    } else {
+      next.set('tab', tab);
+    }
+    setSearchParams(next, { replace: true });
+  };
 
   const [staff, setStaff] = useState([]);
   const [applications, setApplications] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, totalPages: 1, totalRecords: 0 });
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  // Direct Staff Modal
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingStaff, setEditingStaff] = useState(null);
-
-  // Approve Application Modal
-  const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
-  const [appToApprove, setAppToApprove] = useState(null);
-  const [approveForm, setApproveForm] = useState({
-    designation: 'Senior Teacher',
-    salary: '45000',
-  });
-
-  const [form, setForm] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    designation: '',
-    qualification: '',
-    salary: '',
-    status: 'ACTIVE',
-  });
-
-  const [formError, setFormError] = useState('');
-  const [formSuccess, setFormSuccess] = useState('');
+  const [loading, setLoading] = useState(true);
+  const isFirstRender = useRef(true);
 
   useEffect(() => {
     if (activeTab === 'approved') {
+      if (isFirstRender.current) {
+        isFirstRender.current = false;
+        fetchStaff(pagination.page, search);
+        return;
+      }
       const timer = setTimeout(() => {
         fetchStaff(pagination.page, search);
-      }, 300);
+      }, 250);
       return () => clearTimeout(timer);
     } else {
       fetchApplications();
@@ -82,9 +83,7 @@ const Staff = () => {
   const fetchApplications = async () => {
     setLoading(true);
     try {
-      const res = await api.get('/school-admin/staff/applications', {
-        params: { status: 'PENDING' },
-      });
+      const res = await api.get('/school-admin/staff/applications');
       if (res.data.success) {
         setApplications(res.data.data);
       }
@@ -95,120 +94,40 @@ const Staff = () => {
     }
   };
 
-  const handleOpenAdd = () => {
-    setEditingStaff(null);
-    setForm({
-      name: '',
-      email: '',
-      phone: '',
-      designation: '',
-      qualification: '',
-      salary: '',
-      status: 'ACTIVE',
-    });
-    setFormError('');
-    setFormSuccess('');
-    setIsModalOpen(true);
-  };
-
-  const handleOpenEdit = (item) => {
-    setEditingStaff(item);
-    setForm({
-      name: item.name,
-      email: item.email || '',
-      phone: item.phone,
-      designation: item.designation,
-      qualification: item.qualification || '',
-      salary: item.salary ? item.salary.toString() : '',
-      status: item.status,
-    });
-    setFormError('');
-    setFormSuccess('');
-    setIsModalOpen(true);
-  };
-
-  const handleOpenApproveModal = (app) => {
-    setAppToApprove(app);
-    setApproveForm({
-      designation: app.subjectsTaught ? `${app.subjectsTaught} Teacher` : 'Teacher',
-      salary: app.expectedSalary ? app.expectedSalary.toString() : '42000',
-    });
-    setFormError('');
-    setFormSuccess('');
-    setIsApproveModalOpen(true);
-  };
-
-  const handleApproveSubmit = async (e) => {
-    e.preventDefault();
-    setFormError('');
-    setFormSuccess('');
-
-    try {
-      const res = await api.post(`/school-admin/staff/applications/${appToApprove.id}/approve`, approveForm);
-      if (res.data.success) {
-        setFormSuccess(res.data.message);
-        setTimeout(() => {
-          setIsApproveModalOpen(false);
-          setFormSuccess('');
-          fetchApplications();
-        }, 1200);
-      }
-    } catch (err) {
-      setFormError(err.response?.data?.message || 'Approval failed');
-    }
-  };
-
-  const handleRejectApp = async (app) => {
-    if (!window.confirm(`Reject onboarding application from ${app.name}?`)) return;
-    try {
-      await api.post(`/school-admin/staff/applications/${app.id}/reject`);
-      fetchApplications();
-    } catch (err) {
-      alert('Failed to reject application');
-    }
-  };
-
-  const handleSave = async (e) => {
-    e.preventDefault();
-    setFormError('');
-    setFormSuccess('');
-
-    try {
-      if (editingStaff) {
-        const res = await api.put(`/school-admin/staff/${editingStaff.id}`, form);
-        if (res.data.success) setFormSuccess('Staff updated!');
-      } else {
-        const res = await api.post('/school-admin/staff', form);
-        if (res.data.success) setFormSuccess('Staff added!');
-      }
-
-      setTimeout(() => {
-        setIsModalOpen(false);
-        setFormSuccess('');
-        fetchStaff(pagination.page, search);
-      }, 700);
-    } catch (err) {
-      setFormError(err.response?.data?.message || 'Operation failed');
-    }
-  };
-
   const handleDelete = async (item) => {
-    if (!window.confirm(`Delete staff member "${item.name}"?`)) return;
-
+    if (isExpired) {
+      toast.lock('Subscription expired. Deleting staff records is disabled.');
+      return;
+    }
+    if (!window.confirm(`Delete staff "${item.name}"?`)) return;
     try {
       const res = await api.delete(`/school-admin/staff/${item.id}`);
       if (res.data.success) {
         fetchStaff(pagination.page, search);
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete');
+      toast.error(err.response?.data?.message || 'Delete failed');
+    }
+  };
+
+  const handleRejectApp = async (app) => {
+    if (isExpired) {
+      toast.lock('Subscription expired. Rejecting staff applications is disabled.');
+      return;
+    }
+    if (!window.confirm(`Reject onboarding application from ${app.name}?`)) return;
+    try {
+      await api.post(`/school-admin/staff/applications/${app.id}/reject`);
+      fetchApplications();
+    } catch (err) {
+      toast.error('Failed to reject application');
     }
   };
 
   return (
-    <div className="p-4 space-y-3 pb-24">
-      {/* 2 Segmented Tabs: Approved vs Pending Applications */}
-      <div className="flex bg-slate-200/80 p-1 rounded-2xl text-xs font-black">
+    <div className="p-4 space-y-4 pb-36 max-w-full">
+      {/* Top Segmented Controls: Approved Faculty vs Self-Onboarding */}
+      <div className="flex bg-slate-100 p-1 rounded-2xl text-xs font-bold">
         <button
           onClick={() => setActiveTab('approved')}
           className={`flex-1 py-1.5 rounded-xl transition-all ${
@@ -223,7 +142,7 @@ const Staff = () => {
             activeTab === 'applications' ? 'bg-white text-amber-800 shadow-xs' : 'text-slate-600'
           }`}
         >
-          Onboarding Applications (Self-Portal)
+          Onboarding Applications
         </button>
       </div>
 
@@ -234,19 +153,42 @@ const Staff = () => {
             {activeTab === 'approved' ? 'Faculty Directory' : 'Pending Applications'}
           </h2>
           <p className="text-[11px] text-slate-500">
-            {activeTab === 'approved'
-              ? `Total Staff: ${pagination.totalRecords}`
-              : `Pending Review: ${applications.length}`}
+            {activeTab === 'approved' ? (
+              <>
+                Total Staff:{' '}
+                {loading && staff.length === 0 ? (
+                  <span className="inline-block w-8 h-3 bg-slate-200 rounded animate-pulse align-middle" />
+                ) : (
+                  <span className="font-bold text-slate-700">{pagination.totalRecords}</span>
+                )}
+              </>
+            ) : (
+              `Pending Review: ${applications.length}`
+            )}
           </p>
         </div>
         {activeTab === 'approved' && (
-          <button
-            onClick={handleOpenAdd}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl shadow-md shadow-emerald-600/30 active:scale-95 transition-transform"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Staff</span>
-          </button>
+          isExpired ? (
+            <button
+              type="button"
+              onClick={() =>
+                toast.lock('Subscription expired. Adding new staff is locked until license renewal.')
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 text-slate-500 font-bold text-xs rounded-xl border border-slate-200 cursor-not-allowed"
+              title="Read-Only Mode: Add staff disabled"
+            >
+              <Lock className="w-3.5 h-3.5 text-slate-400" />
+              <span>Add Staff</span>
+            </button>
+          ) : (
+            <Link
+              to="/staff/new"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl shadow-md shadow-emerald-600/30 active:scale-95 transition-transform"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Staff</span>
+            </Link>
+          )
         )}
       </div>
 
@@ -267,12 +209,55 @@ const Staff = () => {
       {activeTab === 'approved' && (
         <div className="space-y-2.5">
           {loading ? (
-            <div className="text-center py-12">
-              <div className="inline-block w-7 h-7 border-3 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
+            <div className="space-y-2.5">
+              {[1, 2, 3, 4].map((i) => (
+                <div
+                  key={i}
+                  className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs space-y-3 animate-pulse"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5 flex-1">
+                      <div className="w-10 h-10 rounded-xl bg-slate-200 flex-shrink-0" />
+                      <div className="space-y-1.5 flex-1">
+                        <div className="w-32 h-4 bg-slate-200 rounded" />
+                        <div className="w-24 h-2.5 bg-slate-200 rounded" />
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-8 h-8 rounded-xl bg-slate-200" />
+                      <div className="w-8 h-8 rounded-xl bg-slate-200" />
+                    </div>
+                  </div>
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                    <div className="w-20 h-3 bg-slate-200 rounded" />
+                    <div className="w-24 h-3 bg-slate-200 rounded" />
+                  </div>
+                </div>
+              ))}
             </div>
           ) : staff.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-xs">
-              No staff found. Tap "+ Add Staff" to register teachers.
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-xs space-y-2">
+              <p>No staff found.</p>
+              {isExpired ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    toast.lock('Subscription expired. Adding new staff is locked.')
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 text-slate-500 font-bold text-xs rounded-xl border border-slate-200 cursor-not-allowed"
+                >
+                  <Lock className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Register First Staff</span>
+                </button>
+              ) : (
+                <Link
+                  to="/staff/new"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Register First Staff</span>
+                </Link>
+              )}
             </div>
           ) : (
             staff.map((member) => (
@@ -280,13 +265,16 @@ const Staff = () => {
                 key={member.id}
                 className="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 flex flex-col gap-2 hover:border-emerald-300 transition-colors"
               >
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 font-black text-sm flex items-center justify-center">
+                <div className="flex items-start justify-between gap-2">
+                  <Link
+                    to={`/staff/${member.id}`}
+                    className="flex items-center gap-2.5 flex-1 min-w-0"
+                  >
+                    <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 font-black text-sm flex items-center justify-center flex-shrink-0">
                       {member.name?.charAt(0)}
                     </div>
-                    <div>
-                      <h3 className="text-sm font-extrabold text-slate-900 leading-tight">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-sm font-extrabold text-slate-900 leading-tight truncate">
                         {member.name}
                       </h3>
                       <div className="flex items-center gap-1.5 mt-0.5">
@@ -294,27 +282,62 @@ const Staff = () => {
                           {member.designation}
                         </span>
                         {member.employeeCode && (
-                          <span className="font-mono text-[10px] text-slate-500 font-semibold">
+                          <span className="font-mono text-[10px] text-slate-500 font-semibold truncate">
                             {member.employeeCode}
                           </span>
                         )}
                       </div>
                     </div>
-                  </div>
+                  </Link>
 
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => handleOpenEdit(member)}
-                      className="p-1.5 text-slate-400 hover:text-emerald-700 rounded-lg hover:bg-slate-50"
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <Link
+                      to={`/staff/${member.id}`}
+                      title="View Profile & Password"
+                      className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-emerald-50 text-slate-500 hover:text-emerald-700 active:scale-90 transition-all border border-slate-200/80 shadow-2xs"
                     >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(member)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-slate-50"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                      <Eye className="w-4 h-4" />
+                    </Link>
+                    {isExpired ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          toast.lock('Subscription expired. Editing staff records is disabled.')
+                        }
+                        title="Editing disabled in Read-Only mode"
+                        className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200"
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                      </button>
+                    ) : (
+                      <Link
+                        to={`/staff/${member.id}/edit`}
+                        title="Edit Staff"
+                        className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-emerald-50 text-slate-500 hover:text-emerald-700 active:scale-90 transition-all border border-slate-200/80 shadow-2xs"
+                      >
+                        <Edit2 className="w-4 h-4" />
+                      </Link>
+                    )}
+                    {isExpired ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          toast.lock('Subscription expired. Deleting staff records is disabled.')
+                        }
+                        title="Deleting disabled in Read-Only mode"
+                        className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200"
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => handleDelete(member)}
+                        title="Delete Staff"
+                        className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-500 hover:text-rose-600 active:scale-90 transition-all border border-slate-200/80 shadow-2xs"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -347,7 +370,7 @@ const Staff = () => {
             </div>
           ) : applications.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-xs">
-              No pending staff onboarding applications. Share your school link (/:slug/join-staff) with prospective teachers.
+              No pending staff onboarding applications.
             </div>
           ) : (
             applications.map((app) => (
@@ -358,7 +381,7 @@ const Staff = () => {
                 <div className="flex items-start justify-between">
                   <div>
                     <span className="text-[10px] font-black uppercase text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                      Self-Onboarding Application
+                      Application
                     </span>
                     <h3 className="text-sm font-black text-slate-900 mt-1">{app.name}</h3>
                     <p className="text-xs text-slate-500">
@@ -392,178 +415,19 @@ const Staff = () => {
                   >
                     Reject
                   </button>
-                  <button
-                    onClick={() => handleOpenApproveModal(app)}
-                    className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm"
+                  <Link
+                    to={`/staff/approve/${app.id}`}
+                    className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm flex items-center gap-1 active:scale-95 transition-transform"
                   >
-                    1-Click Approve & Provision
-                  </button>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Review & Approve</span>
+                  </Link>
                 </div>
               </div>
             ))
           )}
         </div>
       )}
-
-      {/* Modal: Add/Edit Staff Directly */}
-      <Modal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title={editingStaff ? 'Edit Staff Details' : 'Register New Faculty'}
-      >
-        <form onSubmit={handleSave} className="space-y-3">
-          <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">Full Name *</label>
-            <input
-              type="text"
-              required
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-800"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">Phone Number *</label>
-              <input
-                type="text"
-                required
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono text-slate-800"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">Email</label>
-              <input
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">Designation *</label>
-            <input
-              type="text"
-              required
-              value={form.designation}
-              onChange={(e) => setForm({ ...form, designation: e.target.value })}
-              placeholder="e.g. Senior PGT Teacher / Accountant / Peon"
-              className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-800"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">Qualification</label>
-              <input
-                type="text"
-                value={form.qualification}
-                onChange={(e) => setForm({ ...form, qualification: e.target.value })}
-                placeholder="e.g. M.Sc, B.Ed"
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">Monthly Salary (₹)</label>
-              <input
-                type="number"
-                value={form.salary}
-                onChange={(e) => setForm({ ...form, salary: e.target.value })}
-                placeholder="e.g. 45000"
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono text-slate-800"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setIsModalOpen(false)}
-              className="px-3.5 py-1.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/30"
-            >
-              Save Staff
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal: 1-Click Approve Staff Application */}
-      <Modal
-        isOpen={isApproveModalOpen}
-        onClose={() => setIsApproveModalOpen(false)}
-        title="Approve Staff Application"
-      >
-        <form onSubmit={handleApproveSubmit} className="space-y-3">
-          {formError && (
-            <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl font-medium">
-              {formError}
-            </div>
-          )}
-          {formSuccess && (
-            <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs rounded-xl font-medium">
-              {formSuccess}
-            </div>
-          )}
-
-          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-1">
-            <p className="font-bold text-slate-900">Applicant: {appToApprove?.name}</p>
-            <p className="text-slate-500 font-mono">
-              Phone: {appToApprove?.phone} • Email: {appToApprove?.email}
-            </p>
-            <p className="text-[11px] text-emerald-700 font-semibold">
-              * Note: A staff user account will be created automatically with password set to applicant's phone number!
-            </p>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">Official Designation *</label>
-            <input
-              type="text"
-              required
-              value={approveForm.designation}
-              onChange={(e) => setApproveForm({ ...approveForm, designation: e.target.value })}
-              className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-800"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">Basic Monthly Salary (₹)</label>
-            <input
-              type="number"
-              value={approveForm.salary}
-              onChange={(e) => setApproveForm({ ...approveForm, salary: e.target.value })}
-              className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-800"
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setIsApproveModalOpen(false)}
-              className="px-3.5 py-1.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/30"
-            >
-              Confirm Approval & Provision
-            </button>
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 };

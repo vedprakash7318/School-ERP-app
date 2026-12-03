@@ -1,31 +1,29 @@
 import React, { useState, useEffect } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import api from '../services/api';
-import Modal from '../components/Modal';
 import {
   Calendar,
   Plus,
   CheckCircle2,
   Trash2,
   Clock,
-  ArrowRight,
   ShieldCheck,
   AlertCircle,
+  Lock,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 const Sessions = () => {
+  const { user, isExpired: authExpired } = useAuth();
+  const { toast } = useToast();
+  const sub = user?.subscription;
+  const isDateValid = sub?.endDate ? new Date(sub.endDate) >= new Date() : false;
+  const isExpired = sub
+    ? sub.status === 'EXPIRED' || sub.isExpired === true || !isDateValid
+    : authExpired;
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-
-  const [form, setForm] = useState({
-    name: '',
-    startDate: '',
-    endDate: '',
-    setAsActive: true,
-  });
-
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
 
   useEffect(() => {
     fetchSessions();
@@ -45,41 +43,12 @@ const Sessions = () => {
     }
   };
 
-  const handleOpenAdd = () => {
-    const currentYear = new Date().getFullYear();
-    setForm({
-      name: `${currentYear}-${currentYear + 1}`,
-      startDate: `${currentYear}-04-01`,
-      endDate: `${currentYear + 1}-03-31`,
-      setAsActive: true,
-    });
-    setError('');
-    setSuccess('');
-    setIsModalOpen(true);
-  };
-
-  const handleCreate = async (e) => {
-    e.preventDefault();
-    setError('');
-    setSuccess('');
-
-    try {
-      const res = await api.post('/school-admin/sessions', form);
-      if (res.data.success) {
-        setSuccess('Academic Session created successfully!');
-        setTimeout(() => {
-          setIsModalOpen(false);
-          setSuccess('');
-          fetchSessions();
-        }, 800);
-      }
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to create session');
-    }
-  };
-
   const handleActivate = async (session) => {
     if (session.isActive) return;
+    if (isExpired) {
+      toast.lock('Subscription expired. Switching active session is disabled.');
+      return;
+    }
     if (!window.confirm(`Switch active academic session to "${session.name}"?`)) return;
 
     try {
@@ -88,92 +57,165 @@ const Sessions = () => {
         fetchSessions();
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to activate session');
+      toast.error(err.response?.data?.message || 'Failed to switch active session');
     }
   };
 
-  const handleDelete = async (session) => {
-    if (session.isActive) {
-      alert('Cannot delete the currently active session.');
+  const handleDelete = async (id) => {
+    if (isExpired) {
+      toast.lock('Subscription expired. Deleting academic sessions is disabled.');
       return;
     }
-    if (!window.confirm(`Delete session "${session.name}"?`)) return;
-
+    if (!window.confirm('Delete this academic session record?')) return;
     try {
-      const res = await api.delete(`/school-admin/sessions/${session.id}`);
+      const res = await api.delete(`/school-admin/sessions/${id}`);
       if (res.data.success) {
         fetchSessions();
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete');
+      toast.error(err.response?.data?.message || 'Delete failed');
     }
   };
 
   return (
-    <div className="p-4 space-y-4 pb-24">
-      {/* Header */}
+    <div className="p-4 space-y-4 pb-36 max-w-full">
+      {/* Top Header */}
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-base font-extrabold text-slate-900">Academic Sessions</h2>
-          <p className="text-[11px] text-slate-500">Manage school academic years & term dates</p>
+          <p className="text-[11px] text-slate-500">
+            Configure school operational years & active promotion cycle
+          </p>
         </div>
-        <button
-          onClick={handleOpenAdd}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl shadow-md shadow-emerald-600/30 active:scale-95 transition-transform"
-        >
-          <Plus className="w-4 h-4" />
-          <span>New Session</span>
-        </button>
+        {isExpired ? (
+          <button
+            type="button"
+            onClick={() =>
+              toast.lock('Subscription expired. Creating new sessions is locked until license renewal.')
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 text-slate-500 font-bold text-xs rounded-xl border border-slate-200 cursor-not-allowed"
+            title="Read-Only Mode: Session creation disabled"
+          >
+            <Lock className="w-3.5 h-3.5 text-slate-400" />
+            <span>New Session</span>
+          </button>
+        ) : (
+          <Link
+            to="/sessions/new"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl shadow-md shadow-emerald-600/30 active:scale-95 transition-transform"
+          >
+            <Plus className="w-4 h-4" />
+            <span>New Session</span>
+          </Link>
+        )}
       </div>
 
-      {/* List */}
+      {/* Sessions List */}
       <div className="space-y-3">
         {loading ? (
-          <div className="text-center py-12">
-            <div className="inline-block w-8 h-8 border-3 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
+          <div className="space-y-3">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 animate-pulse"
+              >
+                <div className="flex items-start justify-between">
+                  <div className="space-y-1.5 flex-1">
+                    <div className="w-36 h-4 bg-slate-200 rounded" />
+                    <div className="w-48 h-2.5 bg-slate-200 rounded" />
+                  </div>
+                  <div className="w-16 h-5 bg-slate-200 rounded-full" />
+                </div>
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                  <div className="w-24 h-3 bg-slate-200 rounded" />
+                  <div className="w-16 h-6 bg-slate-200 rounded-lg" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : sessions.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-xs space-y-2">
+            <p>No academic sessions found.</p>
+            {isExpired ? (
+              <button
+                type="button"
+                onClick={() =>
+                  toast.lock('Subscription expired. Creating sessions is disabled.')
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 text-slate-500 font-bold text-xs rounded-xl border border-slate-200 cursor-not-allowed"
+              >
+                <Lock className="w-3.5 h-3.5 text-slate-400" />
+                <span>Create Initial Academic Session</span>
+              </button>
+            ) : (
+              <Link
+                to="/sessions/new"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Create Initial Academic Session</span>
+              </Link>
+            )}
           </div>
         ) : (
           sessions.map((s) => (
             <div
               key={s.id}
-              className={`bg-white rounded-2xl border p-4 shadow-xs flex flex-col gap-3 transition-all ${
-                s.isActive ? 'border-emerald-500 ring-2 ring-emerald-500/15' : 'border-slate-200'
+              className={`bg-white rounded-2xl border p-4 flex flex-col gap-3 transition-all ${
+                s.isActive
+                  ? 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-sm'
+                  : 'border-slate-200 shadow-xs'
               }`}
             >
               <div className="flex items-start justify-between">
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5">
                   <div
-                    className={`w-11 h-11 rounded-2xl flex items-center justify-center font-black text-sm border ${
+                    className={`w-10 h-10 rounded-2xl flex items-center justify-center font-black text-sm ${
                       s.isActive
-                        ? 'bg-emerald-600 text-white border-emerald-500 shadow-md shadow-emerald-600/30'
-                        : 'bg-slate-100 text-slate-600 border-slate-200'
+                        ? 'bg-emerald-500 text-white'
+                        : 'bg-slate-100 text-slate-600'
                     }`}
                   >
                     <Calendar className="w-5 h-5" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-base font-black text-slate-900">{s.name}</h3>
+                      <h3 className="text-sm font-black text-slate-900">{s.name}</h3>
                       {s.isActive && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
+                        <span className="text-[10px] font-black uppercase text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                           Active Session
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-500 font-mono mt-0.5">
-                      {new Date(s.startDate).toLocaleDateString()} &rarr;{' '}
-                      {new Date(s.endDate).toLocaleDateString()}
-                    </p>
+                    <div className="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5 font-mono">
+                      <span>{new Date(s.startDate).toLocaleDateString()}</span>
+                      <span>&rarr;</span>
+                      <span>{new Date(s.endDate).toLocaleDateString()}</span>
+                    </div>
                   </div>
                 </div>
 
                 {!s.isActive && (
-                  <button
-                    onClick={() => handleDelete(s)}
-                    className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-slate-50"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  isExpired ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        toast.lock('Subscription expired. Deleting sessions is disabled.')
+                      }
+                      title="Deleting disabled in Read-Only mode"
+                      className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => handleDelete(s.id)}
+                      title="Delete Session"
+                      className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-500 hover:text-rose-600 active:scale-90 transition-all border border-slate-200/80 shadow-2xs"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )
                 )}
               </div>
 
@@ -190,12 +232,25 @@ const Sessions = () => {
                 </div>
 
                 {!s.isActive ? (
-                  <button
-                    onClick={() => handleActivate(s)}
-                    className="px-3 py-1 bg-slate-900 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl active:scale-95 transition-all"
-                  >
-                    Set as Active
-                  </button>
+                  isExpired ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        toast.lock('Subscription expired. Switching active session is disabled.')
+                      }
+                      className="px-3 py-1 bg-slate-100 text-slate-400 text-xs font-bold rounded-xl border border-slate-200 cursor-not-allowed flex items-center gap-1"
+                    >
+                      <Lock className="w-3 h-3" />
+                      <span>Set as Active</span>
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => handleActivate(s)}
+                      className="px-3 py-1 bg-slate-900 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl active:scale-95 transition-all"
+                    >
+                      Set as Active
+                    </button>
+                  )
                 ) : (
                   <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
                     <CheckCircle2 className="w-4 h-4" />
@@ -207,94 +262,6 @@ const Sessions = () => {
           ))
         )}
       </div>
-
-      {/* Modal: New Academic Session */}
-      <Modal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title="Create New Academic Session"
-      >
-        <form onSubmit={handleCreate} className="space-y-3">
-          {error && (
-            <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl font-medium">
-              {error}
-            </div>
-          )}
-          {success && (
-            <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs rounded-xl font-medium">
-              {success}
-            </div>
-          )}
-
-          <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">
-              Session Name (e.g. 2026-2027) *
-            </label>
-            <input
-              type="text"
-              required
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="2026-2027"
-              className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-800"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">Start Date *</label>
-              <input
-                type="date"
-                required
-                value={form.startDate}
-                onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">End Date *</label>
-              <input
-                type="date"
-                required
-                value={form.endDate}
-                onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800"
-              />
-            </div>
-          </div>
-
-          <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.setAsActive}
-                onChange={(e) => setForm({ ...form, setAsActive: e.target.checked })}
-                className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4"
-              />
-              <span className="text-xs font-bold text-slate-800">
-                Immediately activate this academic session
-              </span>
-            </label>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setIsModalOpen(false)}
-              className="px-3.5 py-1.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/30"
-            >
-              Create Session
-            </button>
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 };

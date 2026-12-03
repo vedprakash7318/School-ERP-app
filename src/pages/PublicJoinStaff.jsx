@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
+import { useToast } from '../context/ToastContext';
 import {
   Briefcase,
   School,
@@ -17,6 +18,7 @@ import {
 
 const PublicJoinStaff = () => {
   const { slug } = useParams();
+  const { toast } = useToast();
   const [school, setSchool] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -96,7 +98,7 @@ const PublicJoinStaff = () => {
         setSubmittedData(res.data.data);
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to submit staff application.');
+      toast.error(err.response?.data?.message || 'Failed to submit staff application.');
     } finally {
       setSubmitting(false);
     }

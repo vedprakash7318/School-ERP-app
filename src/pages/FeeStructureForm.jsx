@@ -1,0 +1,360 @@
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import {
+  ArrowLeft,
+  CreditCard,
+  Plus,
+  Trash2,
+  Calendar,
+  AlertCircle,
+  AlertTriangle,
+  Lock,
+  CheckCircle2,
+} from 'lucide-react';
+
+const FeeStructureForm = () => {
+  const { user } = useAuth();
+  const isExpired = !user?.isSubscriptionActive;
+
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const isEditing = Boolean(id && id !== 'undefined');
+
+  const [activeSession, setActiveSession] = useState(null);
+  const [classes, setClasses] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const [form, setForm] = useState({
+    className: 'Class 1',
+    billingCycle: 'MONTHLY',
+    heads: [
+      { name: 'Tuition Fee', amount: '2500', frequency: 12 },
+      { name: 'Annual Admission Fee', amount: '6000', frequency: 1 },
+      { name: 'Exam & Term Fee', amount: '2000', frequency: 1 },
+      { name: 'Computer & Lab Fee', amount: '1200', frequency: 4 },
+    ],
+  });
+
+  useEffect(() => {
+    fetchInitialData();
+  }, [id]);
+
+  const fetchInitialData = async () => {
+    try {
+      const [sessRes, clsRes] = await Promise.all([
+        api.get('/school-admin/sessions'),
+        api.get('/school-admin/classes', { params: { limit: 100 } }),
+      ]);
+
+      if (sessRes.data.success) {
+        const active = sessRes.data.data.find((s) => s.isActive);
+        setActiveSession(active || null);
+      }
+      if (clsRes.data.success) {
+        setClasses(clsRes.data.data || []);
+        if (clsRes.data.data?.length > 0 && !isEditing) {
+          setForm((prev) => ({ ...prev, className: clsRes.data.data[0].name }));
+        }
+      }
+
+      if (isEditing) {
+        const fsRes = await api.get(`/school-admin/fee-structures/${id}`);
+        if (fsRes.data.success) {
+          const item = fsRes.data.data;
+          setForm({
+            className: item.className || 'Class 1',
+            billingCycle: item.billingCycle || 'MONTHLY',
+            heads: item.heads?.length > 0 ? item.heads : [{ name: 'Tuition Fee', amount: '2000', frequency: 12 }],
+          });
+        }
+      }
+    } catch (err) {
+      console.error(err);
+      setErrorMsg('Failed to load configuration data.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAddHead = () => {
+    setForm((prev) => ({
+      ...prev,
+      heads: [...prev.heads, { name: '', amount: '', frequency: 1 }],
+    }));
+  };
+
+  const handleRemoveHead = (idx) => {
+    setForm((prev) => ({
+      ...prev,
+      heads: prev.heads.filter((_, i) => i !== idx),
+    }));
+  };
+
+  const handleHeadChange = (idx, field, val) => {
+    setForm((prev) => {
+      const updated = [...prev.heads];
+      updated[idx][field] = val;
+      return { ...prev, heads: updated };
+    });
+  };
+
+  const calculatedTotal = form.heads.reduce((sum, h) => {
+    const amt = parseFloat(h.amount) || 0;
+    const freq = parseInt(h.frequency) || 1;
+    return sum + amt * freq;
+  }, 0);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (isExpired) {
+      setErrorMsg('Subscription Expired: School ERP is in Read-Only mode. Saving fee structures is locked until license renewal.');
+      return;
+    }
+    if (!activeSession) {
+      setErrorMsg('Please activate an Academic Session first in the Sessions module.');
+      return;
+    }
+
+    if (form.heads.length === 0) {
+      setErrorMsg('Please add at least one fee breakdown head.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const payload = {
+        ...form,
+        academicSessionId: activeSession.id || activeSession._id,
+        totalAnnualFee: calculatedTotal,
+      };
+
+      if (isEditing) {
+        await api.put(`/school-admin/fee-structures/${id}`, payload);
+      } else {
+        await api.post('/school-admin/fee-structures', payload);
+      }
+
+      navigate('/fee-structure', { replace: true });
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'Failed to save fee structure.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="p-8 text-center text-xs text-slate-500 font-semibold flex flex-col items-center justify-center min-h-[300px]">
+        <div className="w-8 h-8 border-3 border-emerald-500 border-t-transparent rounded-full animate-spin mb-3"></div>
+        <span>Loading Fee Structure Form...</span>
+      </div>
+    );
+  }
+
+  // Unique class names from classes list
+  const uniqueClassNames = Array.from(new Set(classes.map((c) => c.name)));
+
+  return (
+    <div className="px-3.5 pt-2 pb-28 space-y-3.5 max-w-full">
+      {/* Top Header */}
+      <div className="flex items-center justify-between pt-1">
+        <Link
+          to="/fee-structure"
+          className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-xs active:scale-95 transition-transform"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to Structures</span>
+        </Link>
+        <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200">
+          Session: {activeSession?.name || 'Active'}
+        </span>
+      </div>
+
+      {/* Banner */}
+      <div className="bg-gradient-to-r from-emerald-800 to-teal-800 text-white rounded-2xl p-4 shadow-sm flex items-center justify-between">
+        <div>
+          <h2 className="text-sm font-black tracking-tight">
+            {isEditing ? 'Edit Fee Structure' : 'Create Class Fee Structure'}
+          </h2>
+          <p className="text-[10px] text-emerald-100/90 mt-0.5">
+            Configure tuition, admission, exam & installment heads
+          </p>
+        </div>
+        <div className="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center text-emerald-200 flex-shrink-0">
+          <CreditCard className="w-5 h-5" />
+        </div>
+      </div>
+
+      {errorMsg && (
+        <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl font-medium flex items-center gap-2 animate-in fade-in">
+          <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+        {/* Basic Configuration */}
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 space-y-3">
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                Target Class Grade *
+              </label>
+              {uniqueClassNames.length > 0 ? (
+                <select
+                  disabled={isExpired}
+                  value={form.className}
+                  onChange={(e) => setForm({ ...form, className: e.target.value })}
+                  className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-100 disabled:text-slate-500"
+                >
+                  {uniqueClassNames.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  required
+                  disabled={isExpired}
+                  value={form.className}
+                  onChange={(e) => setForm({ ...form, className: e.target.value })}
+                  placeholder="e.g. Class 1"
+                  className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 disabled:bg-slate-100 disabled:text-slate-500"
+                />
+              )}
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                Default Billing Cycle *
+              </label>
+              <select
+                disabled={isExpired}
+                value={form.billingCycle}
+                onChange={(e) => setForm({ ...form, billingCycle: e.target.value })}
+                className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-100 disabled:text-slate-500"
+              >
+                <option value="MONTHLY">Monthly (12 Inst.)</option>
+                <option value="QUARTERLY">Quarterly (4 Inst.)</option>
+                <option value="HALF_YEARLY">Half-Yearly (2 Inst.)</option>
+                <option value="ANNUALLY">Annually (1 Inst.)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Breakdown Heads */}
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 space-y-3">
+          <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+            <span className="text-xs font-bold text-slate-800">Fee Breakdown Heads</span>
+            {!isExpired && (
+              <button
+                type="button"
+                onClick={handleAddHead}
+                className="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200 flex items-center gap-1 active:scale-95 transition-transform"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Add Head</span>
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            {form.heads.map((head, idx) => (
+              <div
+                key={idx}
+                className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 grid grid-cols-12 gap-2 items-center"
+              >
+                <div className="col-span-5">
+                  <input
+                    type="text"
+                    required
+                    disabled={isExpired}
+                    placeholder="Head Name (e.g. Tuition)"
+                    value={head.name}
+                    onChange={(e) => handleHeadChange(idx, 'name', e.target.value)}
+                    className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold disabled:bg-slate-100 disabled:text-slate-500"
+                  />
+                </div>
+                <div className="col-span-3">
+                  <input
+                    type="number"
+                    required
+                    disabled={isExpired}
+                    placeholder="Amount ₹"
+                    value={head.amount}
+                    onChange={(e) => handleHeadChange(idx, 'amount', e.target.value)}
+                    className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono font-bold disabled:bg-slate-100 disabled:text-slate-500"
+                  />
+                </div>
+                <div className="col-span-3">
+                  <select
+                    disabled={isExpired}
+                    value={head.frequency}
+                    onChange={(e) => handleHeadChange(idx, 'frequency', e.target.value)}
+                    className="w-full px-1.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[10px] font-medium disabled:bg-slate-100 disabled:text-slate-500"
+                  >
+                    <option value="12">12/yr (Mo)</option>
+                    <option value="4">4/yr (Qtr)</option>
+                    <option value="2">2/yr (Term)</option>
+                    <option value="1">1/yr (Once)</option>
+                  </select>
+                </div>
+                <div className="col-span-1 text-center">
+                  {!isExpired && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveHead(idx)}
+                      className="text-slate-400 hover:text-rose-600 transition-colors p-1"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Total Calculation Strip */}
+          <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 flex items-center justify-between text-xs">
+            <span className="font-extrabold text-emerald-900">Total Annual Computed Fee:</span>
+            <span className="text-base font-black text-emerald-950 font-mono">
+              ₹{calculatedTotal.toLocaleString('en-IN')}
+            </span>
+          </div>
+        </div>
+
+        {/* Action Button */}
+        <div className="pt-2">
+          {isExpired ? (
+            <button
+              type="button"
+              disabled
+              className="w-full py-3.5 bg-slate-200 text-slate-500 font-extrabold text-sm rounded-2xl flex items-center justify-center gap-2 cursor-not-allowed border border-slate-300"
+            >
+              <Lock className="w-4 h-4" />
+              <span>Locked in Read-Only Mode</span>
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50 text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-emerald-700/25 flex items-center justify-center gap-2 active:scale-98 transition-all"
+            >
+              <CreditCard className="w-5 h-5" />
+              <span>{submitting ? 'Saving Fee Plan...' : 'Save & Publish Fee Structure'}</span>
+            </button>
+          )}
+        </div>
+      </form>
+    </div>
+  );
+};
+
+export default FeeStructureForm;

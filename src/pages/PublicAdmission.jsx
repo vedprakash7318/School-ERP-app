@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
+import { useToast } from '../context/ToastContext';
 import {
   School,
   GraduationCap,
@@ -20,6 +21,7 @@ import {
 
 const PublicAdmission = () => {
   const { slug } = useParams();
+  const { toast } = useToast();
   const [school, setSchool] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -121,7 +123,7 @@ const PublicAdmission = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.declarationAccepted) {
-      alert('Please accept the mandatory declaration terms to submit application.');
+      toast.warning('Please accept the mandatory declaration terms to submit application.');
       return;
     }
 
@@ -132,7 +134,7 @@ const PublicAdmission = () => {
         setSubmittedData(res.data.data);
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to submit admission application.');
+      toast.error(err.response?.data?.message || 'Failed to submit admission application.');
     } finally {
       setSubmitting(false);
     }
