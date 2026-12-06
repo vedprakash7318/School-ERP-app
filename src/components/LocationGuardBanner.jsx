@@ -3,12 +3,14 @@ import {
   checkLocationPermission,
   getCurrentGPS,
   calculateDistanceMeters,
+  reverseGeocodeLocation,
 } from '../utils/deviceId';
 import { MapPin, Navigation, AlertTriangle, RefreshCw, Clock } from 'lucide-react';
 
 const LocationGuardBanner = ({ config, onStatusUpdate }) => {
   const [permState, setPermState] = useState('checking'); // checking | granted | prompt | denied | unsupported
   const [coords, setCoords] = useState(null);
+  const [placeName, setPlaceName] = useState('');
   const [distance, setDistance] = useState(null);
   const [requesting, setRequesting] = useState(false);
   const [gpsError, setGpsError] = useState('');
@@ -31,14 +33,21 @@ const LocationGuardBanner = ({ config, onStatusUpdate }) => {
           );
           setDistance(dist);
         }
-        onStatusUpdate?.({ permState: 'granted', coords: pos, distance: dist });
+        const resolvedPlace = await reverseGeocodeLocation(pos.latitude, pos.longitude);
+        if (resolvedPlace) setPlaceName(resolvedPlace);
+        onStatusUpdate?.({
+          permState: 'granted',
+          coords: pos,
+          distance: dist,
+          placeName: resolvedPlace || '',
+        });
       } catch (err) {
         const state = await checkLocationPermission();
         setPermState(state === 'granted' ? 'prompt' : state);
         if (!silent) {
           setGpsError(err.message || 'Could not access location.');
         }
-        onStatusUpdate?.({ permState: state, coords: null, distance: null });
+        onStatusUpdate?.({ permState: state, coords: null, distance: null, placeName: '' });
       } finally {
         if (!silent) setRequesting(false);
       }
@@ -116,9 +125,19 @@ const LocationGuardBanner = ({ config, onStatusUpdate }) => {
                   ? `Inside Campus (${distance}m away)`
                   : `Outside Campus (${distance}m away • Max ${maxRadius}m)`}
               </span>
+              {placeName && (
+                <span className="text-[11px] font-semibold text-white/95 block leading-snug mt-0.5">
+                  Location: {placeName}
+                </span>
+              )}
               {coords && (
-                <span className="text-[10px] font-mono text-slate-300/90 block truncate">
-                  {coords.latitude.toFixed(5)}, {coords.longitude.toFixed(5)} (±{coords.accuracy}m)
+                <span className="text-[10px] font-mono text-slate-300/90 block truncate mt-0.5">
+                  GPS: {coords.latitude.toFixed(5)}, {coords.longitude.toFixed(5)} (±{coords.accuracy}m)
+                </span>
+              )}
+              {config?.locationName && (
+                <span className="text-[10px] text-emerald-200/80 block truncate">
+                  Campus: {config.locationName}
                 </span>
               )}
             </div>

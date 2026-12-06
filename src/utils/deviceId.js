@@ -78,3 +78,28 @@ export const calculateDistanceMeters = (lat1, lon1, lat2, lon2) => {
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
   return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 };
+
+export const reverseGeocodeLocation = async (latitude, longitude) => {
+  if (latitude == null || longitude == null) return '';
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}`,
+      { signal: controller.signal }
+    );
+    clearTimeout(timer);
+    if (!res.ok) return '';
+    const data = await res.json();
+    const addr = data?.address || {};
+    const parts = [
+      addr.neighbourhood || addr.suburb || addr.road || addr.village || addr.hamlet,
+      addr.city || addr.town || addr.city_district || addr.county || addr.state_district,
+      addr.state,
+    ].filter(Boolean);
+    const uniqueParts = Array.from(new Set(parts));
+    return uniqueParts.length > 0 ? uniqueParts.join(', ') : data?.display_name || '';
+  } catch {
+    return '';
+  }
+};

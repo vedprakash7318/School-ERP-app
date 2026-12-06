@@ -29,6 +29,7 @@ const FeeStructure = () => {
   const [activeSession, setActiveSession] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedStructure, setSelectedStructure] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
 
   useEffect(() => {
     fetchData();
@@ -50,11 +51,13 @@ const FeeStructure = () => {
   };
 
   const handleDelete = async (id) => {
+    if (deletingId) return;
     if (isExpired) {
       toast.lock('Subscription expired. Deleting fee structures is disabled.');
       return;
     }
     if (!window.confirm('Delete this fee structure?')) return;
+    setDeletingId(id);
     try {
       const res = await api.delete(`/school-admin/fee-structures/${id}`);
       if (res.data.success) {
@@ -65,6 +68,8 @@ const FeeStructure = () => {
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Delete failed');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -267,11 +272,12 @@ const FeeStructure = () => {
               ) : (
                 <button
                   type="button"
+                  disabled={deletingId === (selectedStructure.id || selectedStructure._id)}
                   onClick={() => handleDelete(selectedStructure.id || selectedStructure._id)}
-                  className="inline-flex items-center gap-1 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-xl border border-rose-200"
+                  className="inline-flex items-center gap-1 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-50 rounded-xl border border-rose-200"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>Delete</span>
+                  <span>{deletingId === (selectedStructure.id || selectedStructure._id) ? 'Deleting...' : 'Delete'}</span>
                 </button>
               )}
 

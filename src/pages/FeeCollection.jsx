@@ -16,6 +16,9 @@ import {
   QrCode,
   Landmark,
   UserCheck,
+  Search,
+  X,
+  CheckCircle2,
 } from 'lucide-react';
 
 const FeeCollection = () => {
@@ -39,6 +42,9 @@ const FeeCollection = () => {
 
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [studentLedger, setStudentLedger] = useState(null);
+  const [loadingLedger, setLoadingLedger] = useState(false);
+  const [studentSearch, setStudentSearch] = useState('');
+  const [showStudentDropdown, setShowStudentDropdown] = useState(false);
 
   const [form, setForm] = useState({
     studentId: preselectedStudentId,
@@ -58,7 +64,7 @@ const FeeCollection = () => {
   const fetchInitialData = async () => {
     try {
       const [stuRes, pmRes] = await Promise.all([
-        api.get('/school-admin/students', { params: { limit: 200, status: 'ACTIVE' } }),
+        api.get('/school-admin/students', { params: { limit: 500, status: 'ACTIVE' } }),
         api.get('/school-admin/payment-methods'),
       ]);
       if (stuRes.data.success) {
@@ -84,13 +90,23 @@ const FeeCollection = () => {
     setForm((prev) => ({ ...prev, studentId }));
     const found = list.find((s) => (s.id || s._id) === studentId);
     setSelectedStudent(found || null);
+    setShowStudentDropdown(false);
+    if (found) {
+      setStudentSearch(`${found.firstName} ${found.lastName} (Roll #${found.rollNo})`);
+    } else {
+      setStudentSearch('');
+    }
 
     if (studentId) {
+      setLoadingLedger(true);
       try {
         const res = await api.get(`/school-admin/fees/student-ledger/${studentId}`);
         if (res.data.success) {
           const data = res.data.data;
           setStudentLedger(data);
+          if (data.student) {
+            setSelectedStudent(data.student);
+          }
           const dueVal = data.pendingDue ?? data.summary?.pendingDue ?? 0;
           setForm((prev) => ({
             ...prev,
@@ -99,11 +115,26 @@ const FeeCollection = () => {
         }
       } catch (err) {
         console.error('Ledger fetch error:', err);
+      } finally {
+        setLoadingLedger(false);
       }
     } else {
       setStudentLedger(null);
     }
   };
+
+  const filteredStudents = students.filter((s) => {
+    const q = studentSearch.trim().toLowerCase();
+    if (!q || (selectedStudent && studentSearch === `${selectedStudent.firstName} ${selectedStudent.lastName} (Roll #${selectedStudent.rollNo})`)) {
+      return true;
+    }
+    const fullName = `${s.firstName || ''} ${s.lastName || ''}`.toLowerCase();
+    const father = (s.parentName || '').toLowerCase();
+    const roll = String(s.rollNo || '').toLowerCase();
+    const adm = String(s.admissionNo || '').toLowerCase();
+    const cls = s.classRoom ? `${s.classRoom.name} ${s.classRoom.section}`.toLowerCase() : '';
+    return fullName.includes(q) || father.includes(q) || roll.includes(q) || adm.includes(q) || cls.includes(q);
+  });
 
   const handleModeChange = (mode) => {
     const matching = paymentMethods.filter((m) => m.type === mode);
@@ -205,43 +236,110 @@ const FeeCollection = () => {
             <span className="text-xs font-bold text-slate-800">1. Select Student</span>
           </div>
 
-          <div>
+          <div className="relative">
             <label className="block text-[10px] font-bold text-slate-700 mb-1">
-              Search & Choose Student *
+              Search &amp; Choose Student (Name / Father Name / Roll No) *
             </label>
-            <select
-              value={form.studentId}
-              onChange={(e) => handleStudentSelect(e.target.value)}
-              required
-              className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-            >
-              <option value="">-- Select Enrolled Student --</option>
-              {students.map((s) => (
-                <option key={s.id || s._id} value={s.id || s._id}>
-                  {s.firstName} {s.lastName} (Roll #{s.rollNo} • Adm: {s.admissionNo})
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={studentSearch}
+                onFocus={() => setShowStudentDropdown(true)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setStudentSearch(val);
+                  setShowStudentDropdown(true);
+                  if (!val.trim() && form.studentId) {
+                    setForm((prev) => ({ ...prev, studentId: '' }));
+                    setSelectedStudent(null);
+                    setStudentLedger(null);
+                  }
+                }}
+                placeholder="Type student name, father name, roll no or class..."
+                className="w-full pl-9 pr-9 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+              />
+              {(studentSearch || form.studentId) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudentSearch('');
+                    setForm((prev) => ({ ...prev, studentId: '', amountPaid: '' }));
+                    setSelectedStudent(null);
+                    setStudentLedger(null);
+                    setShowStudentDropdown(true);
+                  }}
+                  title="Clear selected student"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {showStudentDropdown && (
+              <div className="mt-1.5 max-h-56 overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-lg divide-y divide-slate-100 z-30 relative">
+                {filteredStudents.length === 0 ? (
+                  <div className="p-3 text-center text-[11px] text-slate-400">
+                    No matching enrolled students found.
+                  </div>
+                ) : (
+                  filteredStudents.slice(0, 50).map((s) => {
+                    const sid = s.id || s._id;
+                    const isPicked = sid === form.studentId;
+                    return (
+                      <button
+                        key={sid}
+                        type="button"
+                        onClick={() => handleStudentSelect(sid)}
+                        className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 transition-colors ${
+                          isPicked ? 'bg-emerald-50 text-emerald-900' : 'hover:bg-slate-50 text-slate-800'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <span className="text-xs font-extrabold block truncate">
+                            {s.firstName} {s.lastName}
+                          </span>
+                          <span className="text-[10px] text-slate-500 block truncate">
+                            Father: {s.parentName || 'N/A'} • Roll #{s.rollNo || 'N/A'} •{' '}
+                            {s.classRoom ? `${s.classRoom.name} - ${s.classRoom.section}` : 'No Class'}
+                          </span>
+                        </div>
+                        {isPicked && <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            )}
           </div>
 
           {/* Student Ledger Summary Card */}
           {selectedStudent && (
-            <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="text-xs font-black text-slate-900">
+            <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h4 className="text-sm font-black text-slate-900 leading-tight">
                     {selectedStudent.firstName} {selectedStudent.lastName}
                   </h4>
-                  <p className="text-[10px] text-slate-500">
-                    Class: {selectedStudent.classRoom ? `${selectedStudent.classRoom.name} - ${selectedStudent.classRoom.section}` : 'N/A'} • Roll #{selectedStudent.rollNo}
+                  <p className="text-[11px] text-slate-700 font-semibold mt-0.5">
+                    Father&apos;s Name: <span className="font-bold text-slate-900">{selectedStudent.parentName || 'N/A'}</span>
+                  </p>
+                  <p className="text-[10px] text-slate-500 mt-0.5">
+                    Roll No: <strong className="font-mono text-emerald-700">#{selectedStudent.rollNo || 'N/A'}</strong> • Class:{' '}
+                    {selectedStudent.classRoom
+                      ? `${selectedStudent.classRoom.name} - ${selectedStudent.classRoom.section}`
+                      : 'N/A'}
                   </p>
                 </div>
-                <span className="text-[9px] font-bold bg-white text-slate-700 px-2 py-0.5 rounded-full border border-slate-200">
+                <span className="text-[9px] font-bold bg-white text-slate-700 px-2 py-0.5 rounded-full border border-slate-200 flex-shrink-0">
                   Adm: {selectedStudent.admissionNo}
                 </span>
               </div>
 
-              {studentLedger ? (
+              {loadingLedger ? (
+                <InlineLoader label="Loading student fee ledger..." compact />
+              ) : studentLedger ? (
                 <div className="space-y-2 pt-2 border-t border-slate-200/80">
                   <div className="grid grid-cols-3 gap-2 text-center">
                     <div className="bg-white p-2 rounded-xl border border-slate-100">
@@ -264,13 +362,21 @@ const FeeCollection = () => {
                     </div>
                   </div>
                   <div className="flex items-center justify-between text-[10px] text-slate-500 px-1">
-                    <span>Admitted: <strong className="text-slate-700">{studentLedger.admissionMonthLabel || 'N/A'}</strong></span>
+                    <span>
+                      {studentLedger.isPromoted ? 'Promoted' : 'Admitted'}:{' '}
+                      <strong className="text-slate-700">{studentLedger.admissionMonthLabel || 'N/A'}</strong>
+                    </span>
                     <span>Session Total: <strong className="font-mono text-slate-700">₹{(studentLedger.applicableSessionTotal ?? studentLedger.totalAnnualFee ?? 0).toLocaleString('en-IN')}</strong></span>
                   </div>
+                  {studentLedger.isPromoted && (
+                    <div className="text-[10px] px-2.5 py-1 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 font-bold">
+                      {studentLedger.admissionFeeSkipped
+                        ? `Promoted (${studentLedger.promotedFromClass || 'Prev Class'}) • Admission Fee Waived`
+                        : `Promoted (${studentLedger.promotedFromClass || 'Prev Class'}) • Re-Admission Fee Applied`}
+                    </div>
+                  )}
                 </div>
-              ) : (
-                <p className="text-[10px] text-slate-400 italic">Fetching ledger details...</p>
-              )}
+              ) : null}
             </div>
           )}
         </div>

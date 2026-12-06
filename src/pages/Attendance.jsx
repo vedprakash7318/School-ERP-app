@@ -9,6 +9,7 @@ import {
   getDeviceLabel,
   getCurrentGPS,
   calculateDistanceMeters,
+  reverseGeocodeLocation,
 } from '../utils/deviceId';
 import {
   ArrowLeft,
@@ -99,6 +100,7 @@ const Attendance = () => {
   const [overview, setOverview] = useState(null);
   const [markingSelf, setMarkingSelf] = useState(false);
   const [gpsDistance, setGpsDistance] = useState(null);
+  const [fetchedLocationInfo, setFetchedLocationInfo] = useState(null);
   const [showLeaveBox, setShowLeaveBox] = useState(false);
   const [leaveReason, setLeaveReason] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
@@ -109,6 +111,8 @@ const Attendance = () => {
   const [loadingDaily, setLoadingDaily] = useState(false);
   const [holidayNote, setHolidayNote] = useState('');
   const [checkingOutAll, setCheckingOutAll] = useState(false);
+  const [overridingDay, setOverridingDay] = useState(false);
+  const [resettingDeviceKey, setResettingDeviceKey] = useState(null);
 
   // Edit & History Modal State
   const [editingRow, setEditingRow] = useState(null);
@@ -136,6 +140,7 @@ const Attendance = () => {
   });
   const [detectingGps, setDetectingGps] = useState(false);
   const [savingConfig, setSavingConfig] = useState(false);
+  const [detectedCampusGps, setDetectedCampusGps] = useState(null);
 
   const loadConfig = useCallback(async () => {
     try {
@@ -220,6 +225,14 @@ const Attendance = () => {
           calculateDistanceMeters(pos.latitude, pos.longitude, config.latitude, config.longitude)
         );
       }
+      reverseGeocodeLocation(pos.latitude, pos.longitude).then((placeName) => {
+        setFetchedLocationInfo({
+          latitude: pos.latitude,
+          longitude: pos.longitude,
+          accuracy: pos.accuracy,
+          placeName: placeName || '',
+        });
+      });
       const res = await api.post('/school-admin/attendance/mark-self', {
         action,
         latitude: pos.latitude,
@@ -271,12 +284,24 @@ const Attendance = () => {
     setDetectingGps(true);
     try {
       const pos = await getCurrentGPS();
+      const placeName = await reverseGeocodeLocation(pos.latitude, pos.longitude);
+      setDetectedCampusGps({
+        latitude: pos.latitude,
+        longitude: pos.longitude,
+        accuracy: pos.accuracy,
+        placeName: placeName || '',
+      });
       setGeoForm((prev) => ({
         ...prev,
         latitude: pos.latitude.toFixed(6),
         longitude: pos.longitude.toFixed(6),
+        locationName: prev.locationName.trim() ? prev.locationName : placeName || prev.locationName,
       }));
-      toast.success(`GPS captured (±${pos.accuracy}m accuracy). Click Save Settings.`);
+      toast.success(
+        placeName
+          ? `Location fetched: ${placeName} (±${pos.accuracy}m)`
+          : `GPS captured: ${pos.latitude.toFixed(5)}, ${pos.longitude.toFixed(5)} (±${pos.accuracy}m)`
+      );
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -319,6 +344,7 @@ const Attendance = () => {
       toast.lock('Subscription expired. Updating calendar is locked.');
       return;
     }
+    setOverridingDay(true);
     try {
       const res = await api.post('/school-admin/attendance/calendar-override', {
         date: selectedDate,
@@ -332,6 +358,8 @@ const Attendance = () => {
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to update schedule');
+    } finally {
+      setOverridingDay(false);
     }
   };
 
@@ -375,6 +403,7 @@ const Attendance = () => {
       return;
     }
     if (!window.confirm(`Unbind registered phone for ${staffName}?`)) return;
+    setResettingDeviceKey(personKey);
     try {
       const res = await api.post(
         `/school-admin/attendance/reset-device/${encodeURIComponent(personKey)}`
@@ -385,6 +414,8 @@ const Attendance = () => {
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to reset phone');
+    } finally {
+      setResettingDeviceKey(null);
     }
   };
 
@@ -541,7 +572,34 @@ const Attendance = () => {
               )}
             </div>
 
-            <LocationGuardBanner config={config} />
+            <LocationGuardBanner
+              config={config}
+              onStatusUpdate={(st) => {
+                if (st?.coords) {
+                  setFetchedLocationInfo((prev) => ({
+                    latitude: st.coords.latitude,
+                    longitude: st.coords.longitude,
+                    accuracy: st.coords.accuracy,
+                    placeName: st.placeName || prev?.placeName || '',
+                  }));
+                  if (st.distance != null) setGpsDistance(st.distance);
+                }
+              }}
+            />
+
+            {fetchedLocationInfo && (
+              <div className="p-2.5 rounded-2xl bg-white/10 border border-white/15 text-[11px] space-y-0.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 block">
+                  Fetched Location
+                </span>
+                <p className="font-bold text-white leading-snug">
+                  {fetchedLocationInfo.placeName || 'Current GPS Coordinates Detected'}
+                </p>
+                <p className="text-[10px] font-mono text-slate-300">
+                  {fetchedLocationInfo.latitude.toFixed(5)}, {fetchedLocationInfo.longitude.toFixed(5)} (±{fetchedLocationInfo.accuracy}m)
+                </p>
+              </div>
+            )}
 
             {todayAtt?.marked ? (
               <div className="space-y-2.5">
@@ -720,17 +778,19 @@ const Attendance = () => {
               <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
+                  disabled={overridingDay || isExpired}
                   onClick={() => handleDayOverride('HOLIDAY')}
-                  className="flex-1 py-1.5 px-2.5 bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold rounded-xl inline-flex items-center justify-center gap-1"
+                  className="flex-1 py-1.5 px-2.5 bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white text-[11px] font-bold rounded-xl inline-flex items-center justify-center gap-1"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Set Holiday</span>
+                  <span>{overridingDay ? 'Updating...' : 'Set Holiday'}</span>
                 </button>
                 {dailyData?.isSunday && (
                   <button
                     type="button"
+                    disabled={overridingDay || isExpired}
                     onClick={() => handleDayOverride('WORKING_SUNDAY')}
-                    className="flex-1 py-1.5 px-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold rounded-xl inline-flex items-center justify-center gap-1"
+                    className="flex-1 py-1.5 px-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-[11px] font-bold rounded-xl inline-flex items-center justify-center gap-1"
                   >
                     <Sun className="w-3.5 h-3.5" />
                     <span>Turn Sunday ON</span>
@@ -740,8 +800,9 @@ const Attendance = () => {
                   dailyData?.dayStatus === 'WORKING_SUNDAY') && (
                   <button
                     type="button"
+                    disabled={overridingDay || isExpired}
                     onClick={() => handleDayOverride('NORMAL')}
-                    className="py-1.5 px-2.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] font-bold rounded-xl inline-flex items-center justify-center gap-1"
+                    className="py-1.5 px-2.5 bg-slate-200 hover:bg-slate-300 disabled:opacity-50 text-slate-800 text-[11px] font-bold rounded-xl inline-flex items-center justify-center gap-1"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>Default</span>
@@ -901,11 +962,12 @@ const Attendance = () => {
                       {canUpdateAttendance && s.hasRegisteredDevice ? (
                         <button
                           type="button"
+                          disabled={resettingDeviceKey === s.personKey}
                           onClick={() => handleResetDevice(s.personKey, s.name)}
-                          className="inline-flex items-center gap-1 text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-full font-bold"
+                          className="inline-flex items-center gap-1 text-amber-700 bg-amber-50 hover:bg-amber-100 disabled:opacity-50 border border-amber-200 px-2 py-0.5 rounded-full font-bold"
                         >
                           <Smartphone className="w-3 h-3" />
-                          <span>Reset Phone</span>
+                          <span>{resettingDeviceKey === s.personKey ? 'Resetting...' : 'Reset Phone'}</span>
                         </button>
                       ) : (
                         <span className="text-slate-400 font-medium">
@@ -1051,11 +1113,35 @@ const Attendance = () => {
             type="button"
             disabled={detectingGps}
             onClick={handleUseCurrentGps}
-            className="w-full py-2.5 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl font-extrabold text-xs flex items-center justify-center gap-2 transition-colors"
+            className="w-full py-2.5 px-3 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-50 text-emerald-800 border border-emerald-200 rounded-xl font-extrabold text-xs flex items-center justify-center gap-2 transition-colors"
           >
             <Navigation className="w-4 h-4" />
-            <span>{detectingGps ? 'Detecting GPS...' : 'Use My Current School GPS Location'}</span>
+            <span>{detectingGps ? 'Detecting GPS & Address...' : 'Use My Current School GPS Location'}</span>
           </button>
+
+          {(detectedCampusGps || (geoForm.latitude && geoForm.longitude)) && (
+            <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-1 text-[11px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-black text-emerald-900 flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
+                  <span>{detectedCampusGps ? 'Fetched Location' : 'Configured Campus Location'}</span>
+                </span>
+                {detectedCampusGps?.accuracy != null && (
+                  <span className="text-[10px] font-mono font-bold text-emerald-700 bg-white px-2 py-0.5 rounded-full border border-emerald-200">
+                    ±{detectedCampusGps.accuracy}m
+                  </span>
+                )}
+              </div>
+              {(detectedCampusGps?.placeName || geoForm.locationName) && (
+                <p className="font-bold text-slate-800 leading-snug">
+                  {detectedCampusGps?.placeName || geoForm.locationName}
+                </p>
+              )}
+              <p className="text-[10px] font-mono text-slate-600">
+                Lat: {Number(geoForm.latitude).toFixed(5)} • Lng: {Number(geoForm.longitude).toFixed(5)}
+              </p>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>

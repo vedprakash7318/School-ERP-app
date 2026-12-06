@@ -38,6 +38,7 @@ const PaymentMethods = () => {
   const [schoolName, setSchoolName] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [busyMethodId, setBusyMethodId] = useState(null);
 
   const [form, setForm] = useState({
     type: 'UPI',
@@ -103,7 +104,8 @@ const PaymentMethods = () => {
   };
 
   const handleToggle = async (method) => {
-    if (isExpired) return;
+    if (isExpired || busyMethodId) return;
+    setBusyMethodId(method._id);
     try {
       const res = await api.put(`/school-admin/payment-methods/${method._id}`, {
         isActive: !method.isActive,
@@ -113,12 +115,15 @@ const PaymentMethods = () => {
       }
     } catch (err) {
       toast.error('Failed to update status');
+    } finally {
+      setBusyMethodId(null);
     }
   };
 
   const handleDelete = async (methodId) => {
-    if (isExpired) return;
+    if (isExpired || busyMethodId) return;
     if (!window.confirm('Remove this payment method?')) return;
+    setBusyMethodId(methodId);
     try {
       const res = await api.delete(`/school-admin/payment-methods/${methodId}`);
       if (res.data.success) {
@@ -127,6 +132,8 @@ const PaymentMethods = () => {
       }
     } catch (err) {
       toast.error('Failed to delete payment method');
+    } finally {
+      setBusyMethodId(null);
     }
   };
 
@@ -380,9 +387,10 @@ const PaymentMethods = () => {
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
+                    disabled={busyMethodId === m._id || isExpired}
                     onClick={() => handleToggle(m)}
                     title={m.isActive ? 'Disable' : 'Enable'}
-                    className={`p-1.5 rounded-lg border text-xs ${
+                    className={`p-1.5 rounded-lg border text-xs disabled:opacity-40 ${
                       m.isActive
                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                         : 'bg-slate-100 text-slate-500 border-slate-200'
@@ -392,9 +400,10 @@ const PaymentMethods = () => {
                   </button>
                   <button
                     type="button"
+                    disabled={busyMethodId === m._id || isExpired}
                     onClick={() => handleDelete(m._id)}
                     title="Delete"
-                    className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-600"
+                    className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 disabled:opacity-40 text-rose-600"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

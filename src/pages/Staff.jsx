@@ -51,6 +51,7 @@ const Staff = () => {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(!cachedStaff);
   const [fetching, setFetching] = useState(false);
+  const [busyId, setBusyId] = useState(null);
   const isFirstRender = useRef(true);
 
   useEffect(() => {
@@ -132,11 +133,13 @@ const Staff = () => {
   };
 
   const handleDelete = async (item) => {
+    if (busyId) return;
     if (isExpired) {
       toast.lock('Subscription expired. Deleting staff records is disabled.');
       return;
     }
     if (!window.confirm(`Delete staff "${item.name}"?`)) return;
+    setBusyId(item.id);
     try {
       const res = await api.delete(`/school-admin/staff/${item.id}`);
       if (res.data.success) {
@@ -144,20 +147,26 @@ const Staff = () => {
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Delete failed');
+    } finally {
+      setBusyId(null);
     }
   };
 
   const handleRejectApp = async (app) => {
+    if (busyId) return;
     if (isExpired) {
       toast.lock('Subscription expired. Rejecting staff applications is disabled.');
       return;
     }
     if (!window.confirm(`Reject onboarding application from ${app.name}?`)) return;
+    setBusyId(app.id);
     try {
       await api.post(`/school-admin/staff/applications/${app.id}/reject`);
       fetchApplications();
     } catch (err) {
       toast.error('Failed to reject application');
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -372,9 +381,10 @@ const Staff = () => {
                         </button>
                       ) : (
                         <button
+                          disabled={busyId === member.id}
                           onClick={() => handleDelete(member)}
                           title="Delete Staff"
-                          className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-500 hover:text-rose-600 active:scale-90 transition-all border border-slate-200/80 shadow-2xs"
+                          className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-rose-50 disabled:opacity-40 text-slate-500 hover:text-rose-600 active:scale-90 transition-all border border-slate-200/80 shadow-2xs"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -451,10 +461,11 @@ const Staff = () => {
 
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
                   <button
+                    disabled={busyId === app.id}
                     onClick={() => handleRejectApp(app)}
-                    className="px-3 py-1.5 border border-slate-300 text-slate-600 hover:bg-slate-50 font-bold text-xs rounded-xl"
+                    className="px-3 py-1.5 border border-slate-300 text-slate-600 hover:bg-slate-50 disabled:opacity-50 font-bold text-xs rounded-xl"
                   >
-                    Reject
+                    {busyId === app.id ? 'Rejecting...' : 'Reject'}
                   </button>
                   <Link
                     to={`/staff/approve/${app.id}`}

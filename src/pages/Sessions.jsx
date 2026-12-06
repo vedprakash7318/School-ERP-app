@@ -28,6 +28,7 @@ const Sessions = () => {
   const [sessions, setSessions] = useState(cachedSessions || []);
   const [loading, setLoading] = useState(!cachedSessions);
   const [fetching, setFetching] = useState(false);
+  const [busySessionId, setBusySessionId] = useState(null);
 
   useEffect(() => {
     fetchSessions();
@@ -53,13 +54,14 @@ const Sessions = () => {
   };
 
   const handleActivate = async (session) => {
-    if (session.isActive) return;
+    if (session.isActive || busySessionId) return;
     if (isExpired) {
       toast.lock('Subscription expired. Switching active session is disabled.');
       return;
     }
     if (!window.confirm(`Switch active academic session to "${session.name}"?`)) return;
 
+    setBusySessionId(session.id);
     try {
       const res = await api.patch(`/school-admin/sessions/${session.id}/activate`);
       if (res.data.success) {
@@ -67,15 +69,19 @@ const Sessions = () => {
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to switch active session');
+    } finally {
+      setBusySessionId(null);
     }
   };
 
   const handleDelete = async (id) => {
+    if (busySessionId) return;
     if (isExpired) {
       toast.lock('Subscription expired. Deleting academic sessions is disabled.');
       return;
     }
     if (!window.confirm('Delete this academic session record?')) return;
+    setBusySessionId(id);
     try {
       const res = await api.delete(`/school-admin/sessions/${id}`);
       if (res.data.success) {
@@ -83,6 +89,8 @@ const Sessions = () => {
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Delete failed');
+    } finally {
+      setBusySessionId(null);
     }
   };
 
@@ -200,9 +208,10 @@ const Sessions = () => {
                     </button>
                   ) : (
                     <button
+                      disabled={busySessionId === s.id}
                       onClick={() => handleDelete(s.id)}
                       title="Delete Session"
-                      className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-500 hover:text-rose-600 active:scale-90 transition-all border border-slate-200/80 shadow-2xs"
+                      className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-rose-50 disabled:opacity-40 text-slate-500 hover:text-rose-600 active:scale-90 transition-all border border-slate-200/80 shadow-2xs"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -236,10 +245,11 @@ const Sessions = () => {
                     </button>
                   ) : (
                     <button
+                      disabled={busySessionId === s.id}
                       onClick={() => handleActivate(s)}
-                      className="px-3 py-1 bg-slate-900 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl active:scale-95 transition-all"
+                      className="px-3 py-1 bg-slate-900 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl active:scale-95 transition-all"
                     >
-                      Set as Active
+                      {busySessionId === s.id ? 'Activating...' : 'Set as Active'}
                     </button>
                   )
                 ) : (

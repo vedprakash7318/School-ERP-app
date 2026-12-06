@@ -132,6 +132,9 @@ const Profile = () => {
     logo: '',
   });
   const [schoolMsg, setSchoolMsg] = useState({ error: '', success: '' });
+  const [isSubmittingSchool, setIsSubmittingSchool] = useState(false);
+  const [savingPromotionPolicy, setSavingPromotionPolicy] = useState(false);
+  const [deletingFeeId, setDeletingFeeId] = useState(null);
 
   // Permissions configuration for Principal
   const defaultPrincipalPermissions = {
@@ -297,6 +300,7 @@ const Profile = () => {
       return;
     }
     if (!window.confirm(`Are you sure you want to delete the fee structure for "${className}"?`)) return;
+    setDeletingFeeId(id);
     try {
       const res = await api.delete(`/school-admin/fee-structures/${id}`);
       if (res.data.success) {
@@ -304,6 +308,43 @@ const Profile = () => {
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to delete fee structure');
+    } finally {
+      setDeletingFeeId(null);
+    }
+  };
+
+  const handleTogglePromotionAdmissionFee = async () => {
+    if (isExpired) {
+      toast.lock('Subscription expired. Updating policy is disabled.');
+      return;
+    }
+    const nextValue = !Boolean(school?.chargeAdmissionFeeOnPromotion);
+    setSavingPromotionPolicy(true);
+    try {
+      const res = await api.put('/school-admin/settings', {
+        chargeAdmissionFeeOnPromotion: nextValue,
+      });
+      if (res.data.success) {
+        setSchool((prev) => ({
+          ...(prev || {}),
+          ...(res.data.data || {}),
+          chargeAdmissionFeeOnPromotion: nextValue,
+        }));
+        setCached('profile-school', {
+          ...(school || {}),
+          ...(res.data.data || {}),
+          chargeAdmissionFeeOnPromotion: nextValue,
+        });
+        toast.success(
+          nextValue
+            ? 'Promotion policy set: Re-Admission fee WILL be charged on promotion.'
+            : 'Promotion policy set: Admission fee SKIPPED on class promotion (Regular fees only).'
+        );
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update promotion fee policy');
+    } finally {
+      setSavingPromotionPolicy(false);
     }
   };
 
@@ -351,15 +392,19 @@ const Profile = () => {
       return;
     }
     setSchoolMsg({ error: '', success: '' });
+    setIsSubmittingSchool(true);
 
     try {
       const res = await api.put('/school-admin/settings', schoolForm);
       if (res.data.success) {
         setSchool(res.data.data);
+        setCached('profile-school', res.data.data);
         setSchoolMsg({ success: 'School account & branding saved successfully!', error: '' });
       }
     } catch (err) {
       setSchoolMsg({ error: err.response?.data?.message || 'Failed to update settings', success: '' });
+    } finally {
+      setIsSubmittingSchool(false);
     }
   };
 
@@ -1060,10 +1105,11 @@ const Profile = () => {
 
               <button
                 type="submit"
-                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl shadow-xs shadow-emerald-600/30 flex items-center justify-center gap-1.5 active:scale-98 transition-transform"
+                disabled={isSubmittingSchool || isExpired}
+                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-extrabold rounded-xl shadow-xs shadow-emerald-600/30 flex items-center justify-center gap-1.5 active:scale-98 transition-transform"
               >
                 <Save className="w-4 h-4" />
-                <span>Save School Details</span>
+                <span>{isSubmittingSchool ? 'Saving...' : 'Save School Details'}</span>
               </button>
             </form>
           </div>
@@ -2078,6 +2124,36 @@ const Profile = () => {
             </Link>
           </div>
 
+          {/* Promotion Admission Fee Policy Card */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h4 className="text-xs font-black text-slate-900">
+                Class Promotion Fee Rule
+              </h4>
+              <p className="text-[10px] text-slate-500 mt-0.5 leading-snug">
+                {school?.chargeAdmissionFeeOnPromotion
+                  ? 'Charging Admission / Re-Admission Fee when a student moves to the next class (e.g. LKG → UKG).'
+                  : 'Skipping Admission Fee on promotion (Only regular Tuition & Term fees charged when moving LKG → UKG).'}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={savingPromotionPolicy || isExpired}
+              onClick={handleTogglePromotionAdmissionFee}
+              className={`px-3 py-1.5 rounded-xl font-extrabold text-[10px] border flex-shrink-0 transition-all disabled:opacity-50 ${
+                school?.chargeAdmissionFeeOnPromotion
+                  ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                  : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+              }`}
+            >
+              {savingPromotionPolicy
+                ? 'Saving...'
+                : school?.chargeAdmissionFeeOnPromotion
+                ? 'Re-Admission ON'
+                : 'Regular Fee Only'}
+            </button>
+          </div>
+
           {/* Configured Structures List */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between px-1">
@@ -2154,8 +2230,9 @@ const Profile = () => {
                             Edit
                           </Link>
                           <button
+                            disabled={deletingFeeId === (st.id || st._id)}
                             onClick={() => handleDeleteFeeStructure(st.id || st._id, st.className)}
-                            className="p-1 text-slate-400 hover:text-rose-600 rounded-lg transition-colors"
+                            className="p-1 text-slate-400 hover:text-rose-600 disabled:opacity-40 rounded-lg transition-colors"
                             title="Delete"
                           >
                             <Trash2 className="w-3.5 h-3.5" />

@@ -9,6 +9,7 @@ import api from '../services/api';
 import {
   GraduationCap,
   ArrowLeft,
+  ArrowUpRight,
   Printer,
   Calendar,
   Phone,
@@ -44,6 +45,16 @@ const StudentProfile = () => {
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editForm, setEditForm] = useState({});
   const [savingEdit, setSavingEdit] = useState(false);
+  const [promoteModalOpen, setPromoteModalOpen] = useState(false);
+  const [promoClasses, setPromoClasses] = useState([]);
+  const [promoSessions, setPromoSessions] = useState([]);
+  const [promoForm, setPromoForm] = useState({
+    targetClassId: '',
+    targetSessionId: '',
+    rollNo: '',
+    admissionFeeMode: 'DEFAULT', // DEFAULT | WAIVE | CHARGE
+  });
+  const [promoting, setPromoting] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab') || 'overview';
   const activeTab = rawTab === 'idcard' ? 'overview' : rawTab; // overview, fees, academics
@@ -138,6 +149,65 @@ const StudentProfile = () => {
     }
   };
 
+  const openPromoteModal = async () => {
+    if (isExpired) {
+      toast.lock('Subscription expired. Promoting students is locked.');
+      return;
+    }
+    setPromoteModalOpen(true);
+    try {
+      const [clsRes, sessRes] = await Promise.all([
+        api.get('/school-admin/classes', { params: { limit: 100 } }),
+        api.get('/school-admin/sessions'),
+      ]);
+      const clsList = clsRes.data.success ? clsRes.data.data || [] : [];
+      const sessList = sessRes.data.success ? sessRes.data.data || [] : [];
+      setPromoClasses(clsList);
+      setPromoSessions(sessList);
+      const currentClsId = student.classRoom?._id || student.classRoom?.id;
+      const otherClass = clsList.find((c) => (c.id || c._id) !== currentClsId);
+      const activeSess = sessList.find((s) => s.isActive) || sessList[0];
+      setPromoForm({
+        targetClassId: otherClass ? otherClass.id || otherClass._id : '',
+        targetSessionId: activeSess ? activeSess.id || activeSess._id : '',
+        rollNo: '',
+        admissionFeeMode: 'DEFAULT',
+      });
+    } catch (err) {
+      toast.error('Failed to load classes for promotion');
+    }
+  };
+
+  const handlePromoteSubmit = async (e) => {
+    e.preventDefault();
+    if (!promoForm.targetClassId) {
+      toast.error('Please select the next class.');
+      return;
+    }
+    setPromoting(true);
+    try {
+      const feePolicyValue =
+        promoForm.admissionFeeMode === 'DEFAULT'
+          ? null
+          : promoForm.admissionFeeMode === 'CHARGE';
+      const res = await api.post(`/school-admin/students/${student._id || student.id}/promote`, {
+        targetClassId: promoForm.targetClassId,
+        targetSessionId: promoForm.targetSessionId || undefined,
+        rollNo: promoForm.rollNo.trim() || undefined,
+        chargeAdmissionFeeOnPromotion: feePolicyValue,
+      });
+      if (res.data.success) {
+        toast.success(res.data.message);
+        setPromoteModalOpen(false);
+        await fetchProfile();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Promotion failed');
+    } finally {
+      setPromoting(false);
+    }
+  };
+
   return (
     <div className="p-4 space-y-4 pb-28">
       {/* Top Bar */}
@@ -153,13 +223,24 @@ const StudentProfile = () => {
 
         <div className="flex items-center gap-1.5">
           {!isExpired && !isTeacherOrStaff && (
-            <Link
-              to={`/students/${student._id || student.id}/edit`}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs rounded-xl"
-            >
-              <Edit2 className="w-3.5 h-3.5" />
-              <span>Edit</span>
-            </Link>
+            <>
+              <button
+                type="button"
+                onClick={openPromoteModal}
+                disabled={promoting}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-50 text-indigo-800 border border-indigo-200 font-bold text-xs rounded-xl"
+              >
+                <ArrowUpRight className="w-3.5 h-3.5" />
+                <span>Promote</span>
+              </button>
+              <Link
+                to={`/students/${student._id || student.id}/edit`}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs rounded-xl"
+              >
+                <Edit2 className="w-3.5 h-3.5" />
+                <span>Edit</span>
+              </Link>
+            </>
           )}
           {!isExpired && isTeacherOrStaff && profile.isClassTeacher && (
             <button
@@ -381,8 +462,21 @@ const StudentProfile = () => {
             </div>
             {fees.admissionMonthLabel && (
               <div className="flex items-center justify-between text-[10px] text-emerald-200/90 pt-1 border-t border-white/10">
-                <span>Admitted: {fees.admissionMonthLabel}</span>
+                <span>
+                  {fees.isPromoted
+                    ? `Promoted${fees.promotedFromClass ? ` (${fees.promotedFromClass})` : ''}: ${fees.admissionMonthLabel}`
+                    : `Admitted: ${fees.admissionMonthLabel}`}
+                </span>
                 <span>Session Total: ₹{(fees.applicableSessionTotal ?? fees.totalAnnualFee ?? 0).toLocaleString('en-IN')}</span>
+              </div>
+            )}
+            {fees.isPromoted && (
+              <div className="text-[10px] px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 flex items-center justify-between">
+                <span className="font-bold text-emerald-200">
+                  {fees.admissionFeeSkipped
+                    ? `Promoted Student • Admission Fee Waived (-₹${(fees.skippedAdmissionAmount || 0).toLocaleString('en-IN')})`
+                    : 'Promoted Student • Re-Admission Fee Applied'}
+                </span>
               </div>
             )}
           </div>
@@ -775,10 +869,113 @@ const StudentProfile = () => {
             <button
               type="submit"
               disabled={savingEdit}
-              className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl flex items-center justify-center gap-1.5 shadow-md"
+              className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-black rounded-2xl flex items-center justify-center gap-1.5 shadow-md"
             >
               <Save className="w-4 h-4" />
               <span>{savingEdit ? 'Saving...' : 'Save Student Changes'}</span>
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Class Promotion Modal (e.g. LKG -> UKG) */}
+      {promoteModalOpen && (
+        <div className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+          <form
+            onSubmit={handlePromoteSubmit}
+            className="w-full max-w-[400px] bg-white rounded-3xl p-4 shadow-2xl border border-slate-200 space-y-3 max-h-[88vh] overflow-y-auto text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div>
+                <h3 className="text-sm font-black text-slate-900">Promote Student to Next Class</h3>
+                <p className="text-[10px] text-slate-500">
+                  Current: {student.classRoom?.name} - {student.classRoom?.section}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPromoteModalOpen(false)}
+                className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-bold text-slate-600 mb-1">Next Class *</label>
+              <select
+                required
+                value={promoForm.targetClassId}
+                onChange={(e) => setPromoForm({ ...promoForm, targetClassId: e.target.value })}
+                className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800"
+              >
+                <option value="">-- Select Next Class --</option>
+                {promoClasses.map((c) => {
+                  const cid = c.id || c._id;
+                  const isCurrent = cid === (student.classRoom?._id || student.classRoom?.id);
+                  return (
+                    <option key={cid} value={cid} disabled={isCurrent}>
+                      {c.name} - {c.section}{isCurrent ? ' (Current Class)' : ''}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-600 mb-1">Academic Session</label>
+                <select
+                  value={promoForm.targetSessionId}
+                  onChange={(e) => setPromoForm({ ...promoForm, targetSessionId: e.target.value })}
+                  className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold"
+                >
+                  {promoSessions.map((s) => (
+                    <option key={s.id || s._id} value={s.id || s._id}>
+                      {s.name}{s.isActive ? ' (Active)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-600 mb-1">New Roll No (Optional)</label>
+                <input
+                  type="text"
+                  placeholder="Auto-assign next"
+                  value={promoForm.rollNo}
+                  onChange={(e) => setPromoForm({ ...promoForm, rollNo: e.target.value })}
+                  className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-bold text-slate-600 mb-1">
+                Admission Fee Policy on Promotion
+              </label>
+              <select
+                value={promoForm.admissionFeeMode}
+                onChange={(e) => setPromoForm({ ...promoForm, admissionFeeMode: e.target.value })}
+                className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800"
+              >
+                <option value="DEFAULT">
+                  Follow School Policy ({profile.school?.chargeAdmissionFeeOnPromotion ? 'Charge Admission Fee' : 'Skip Admission Fee'})
+                </option>
+                <option value="WAIVE">Only Regular Fees (Skip Admission Fee)</option>
+                <option value="CHARGE">Include Re-Admission / Admission Fee</option>
+              </select>
+              <p className="text-[10px] text-slate-500 mt-1">
+                Change your school-wide default anytime inside Profile &rarr; Fee Setup.
+              </p>
+            </div>
+
+            <button
+              type="submit"
+              disabled={promoting}
+              className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-black rounded-2xl flex items-center justify-center gap-1.5 shadow-md"
+            >
+              <ArrowUpRight className="w-4 h-4" />
+              <span>{promoting ? 'Promoting Student...' : 'Confirm Promotion'}</span>
             </button>
           </form>
         </div>

@@ -47,6 +47,7 @@ const Subjects = () => {
   const [assignmentPagination, setAssignmentPagination] = useState({ page: 1, limit: 10, totalPages: 1, totalRecords: 0 });
 
   const [loading, setLoading] = useState(true);
+  const [busyDeleteId, setBusyDeleteId] = useState(null);
   const isFirstRender = useRef(true);
 
   useEffect(() => {
@@ -100,11 +101,13 @@ const Subjects = () => {
   };
 
   const handleDeleteSubject = async (sub) => {
+    if (busyDeleteId) return;
     if (isExpired) {
       toast.lock('Subscription expired. Deleting subjects is disabled.');
       return;
     }
     if (!window.confirm(`Delete subject "${sub.name}"?`)) return;
+    setBusyDeleteId(sub.id);
     try {
       const res = await api.delete(`/school-admin/subjects/${sub.id}`);
       if (res.data.success) {
@@ -112,15 +115,19 @@ const Subjects = () => {
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Delete failed');
+    } finally {
+      setBusyDeleteId(null);
     }
   };
 
   const handleDeleteAssignment = async (a) => {
+    if (busyDeleteId) return;
     if (isExpired) {
       toast.lock('Subscription expired. Removing subject assignments is disabled.');
       return;
     }
     if (!window.confirm(`Remove subject assignment from "${a.classRoom?.name} - ${a.classRoom?.section}"?`)) return;
+    setBusyDeleteId(a.id);
     try {
       const res = await api.delete(`/school-admin/subjects/assignments/${a.id}`);
       if (res.data.success) {
@@ -128,6 +135,8 @@ const Subjects = () => {
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Delete failed');
+    } finally {
+      setBusyDeleteId(null);
     }
   };
 
@@ -288,9 +297,10 @@ const Subjects = () => {
                       </button>
                     ) : (
                       <button
+                        disabled={busyDeleteId === sub.id}
                         onClick={() => handleDeleteSubject(sub)}
                         title="Delete Subject"
-                        className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-500 hover:text-rose-600 active:scale-90 transition-all border border-slate-200/80 shadow-2xs"
+                        className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-rose-50 disabled:opacity-40 text-slate-500 hover:text-rose-600 active:scale-90 transition-all border border-slate-200/80 shadow-2xs"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -399,9 +409,10 @@ const Subjects = () => {
                       </button>
                     ) : (
                       <button
+                        disabled={busyDeleteId === a.id}
                         onClick={() => handleDeleteAssignment(a)}
                         title="Remove Assignment"
-                        className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-500 hover:text-rose-600 active:scale-90 transition-all border border-slate-200/80 shadow-2xs"
+                        className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-rose-50 disabled:opacity-40 text-slate-500 hover:text-rose-600 active:scale-90 transition-all border border-slate-200/80 shadow-2xs"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>

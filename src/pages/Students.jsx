@@ -52,6 +52,7 @@ const Students = () => {
   const [classFilter, setClassFilter] = useState('');
   const [loading, setLoading] = useState(!cachedStudents);
   const [fetching, setFetching] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
   const isFirstRender = useRef(true);
 
   useEffect(() => {
@@ -106,12 +107,14 @@ const Students = () => {
   };
 
   const handleDelete = async (student) => {
+    if (deletingId) return;
     if (isExpired) {
       toast.lock('Subscription expired. Deleting student records is disabled.');
       return;
     }
     if (!window.confirm(`Delete student "${student.firstName} ${student.lastName}"?`)) return;
 
+    setDeletingId(student.id);
     try {
       const res = await api.delete(`/school-admin/students/${student.id}`);
       if (res.data.success) {
@@ -119,6 +122,8 @@ const Students = () => {
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Delete failed');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -348,9 +353,10 @@ const Students = () => {
                         </button>
                       ) : (
                         <button
+                          disabled={deletingId === s.id}
                           onClick={() => handleDelete(s)}
                           title="Delete Student"
-                          className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-500 hover:text-rose-600 active:scale-90 transition-all border border-slate-200/80 shadow-2xs"
+                          className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-rose-50 disabled:opacity-40 text-slate-500 hover:text-rose-600 active:scale-90 transition-all border border-slate-200/80 shadow-2xs"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
