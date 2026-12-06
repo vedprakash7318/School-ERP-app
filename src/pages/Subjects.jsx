@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../services/api';
 import Pagination from '../components/Pagination';
+import { InlineLoader } from '../components/SkeletonLoader';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
@@ -200,10 +201,8 @@ const Subjects = () => {
           </div>
 
           <div className="space-y-2">
-            {loading ? (
-              <div className="text-center py-10">
-                <div className="inline-block w-7 h-7 border-3 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
-              </div>
+            {loading && subjects.length === 0 ? (
+              <InlineLoader label="Loading subjects..." compact />
             ) : subjects.length === 0 ? (
               <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-xs space-y-2">
                 <p>No subjects found.</p>
@@ -344,10 +343,8 @@ const Subjects = () => {
           </div>
 
           <div className="space-y-2">
-            {loading ? (
-              <div className="text-center py-10">
-                <div className="inline-block w-7 h-7 border-3 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
-              </div>
+            {loading && assignments.length === 0 ? (
+              <InlineLoader label="Loading assignments..." compact />
             ) : assignments.length === 0 ? (
               <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-xs space-y-2">
                 <p>No assignments created yet.</p>

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
-import { InlineLoader } from '../components/SkeletonLoader';
+import { InlineLoader, SyncBadge } from '../components/SkeletonLoader';
 import { getCached, setCached } from '../utils/fastCache';
 import {
   Calendar,
@@ -27,6 +27,7 @@ const Sessions = () => {
   const cachedSessions = getCached('sessions');
   const [sessions, setSessions] = useState(cachedSessions || []);
   const [loading, setLoading] = useState(!cachedSessions);
+  const [fetching, setFetching] = useState(false);
 
   useEffect(() => {
     fetchSessions();
@@ -36,6 +37,7 @@ const Sessions = () => {
     if (!getCached('sessions')) {
       setLoading(true);
     }
+    setFetching(true);
     try {
       const res = await api.get('/school-admin/sessions');
       if (res.data.success) {
@@ -46,6 +48,7 @@ const Sessions = () => {
       console.error(err);
     } finally {
       setLoading(false);
+      setFetching(false);
     }
   };
 
@@ -89,8 +92,9 @@ const Sessions = () => {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-base font-extrabold text-slate-900">Academic Sessions</h2>
-          <p className="text-[11px] text-slate-500">
-            Configure school operational years & active promotion cycle
+          <p className="text-[11px] text-slate-500 flex items-center gap-2">
+            <span>Configure school operational years & active promotion cycle</span>
+            <SyncBadge active={fetching && sessions.length > 0} />
           </p>
         </div>
         {isExpired ? (

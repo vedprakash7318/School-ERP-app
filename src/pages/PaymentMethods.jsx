@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { InlineLoader } from '../components/SkeletonLoader';
+import { useSmartBack } from '../utils/navigation';
 import UpiQrCode from '../components/UpiQrCode';
 import {
   ArrowLeft,
@@ -23,6 +25,7 @@ const TYPE_OPTIONS = [
 ];
 
 const PaymentMethods = () => {
+  const goBack = useSmartBack('/fees');
   const { user, isExpired: authExpired } = useAuth();
   const { toast } = useToast();
   const sub = user?.subscription;
@@ -130,13 +133,14 @@ const PaymentMethods = () => {
   return (
     <div className="p-4 space-y-4 pb-28 max-w-full">
       <div className="flex items-center justify-between">
-        <Link
-          to="/fees"
+        <button
+          type="button"
+          onClick={() => goBack('/fees')}
           className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-xs"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Fees</span>
-        </Link>
+          <span>Back</span>
+        </button>
         <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200">
           Payment Setup
         </span>
@@ -335,10 +339,8 @@ const PaymentMethods = () => {
           Configured Methods ({methods.length})
         </h3>
 
-        {loading ? (
-          <div className="text-center py-8">
-            <div className="inline-block w-6 h-6 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
-          </div>
+        {loading && methods.length === 0 ? (
+          <InlineLoader label="Loading payment methods..." compact />
         ) : methods.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-400">
             No payment methods created yet. Add UPI, Cash, or Bank above.

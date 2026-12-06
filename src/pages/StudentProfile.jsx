@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { InlineLoader } from '../components/SkeletonLoader';
 import { getCached, setCached } from '../utils/fastCache';
+import { useSmartBack } from '../utils/navigation';
 import api from '../services/api';
 import {
   GraduationCap,
@@ -35,7 +36,7 @@ const StudentProfile = () => {
     ? sub.status === 'EXPIRED' || sub.isExpired === true || !isDateValid
     : authExpired;
   const { id } = useParams();
-  const navigate = useNavigate();
+  const goBack = useSmartBack();
   const cachedProfile = getCached(`student:${id}`);
   const [profile, setProfile] = useState(cachedProfile);
   const [loading, setLoading] = useState(!cachedProfile);
@@ -44,7 +45,8 @@ const StudentProfile = () => {
   const [editForm, setEditForm] = useState({});
   const [savingEdit, setSavingEdit] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') || 'overview'; // overview, fees, academics, idcard
+  const rawTab = searchParams.get('tab') || 'overview';
+  const activeTab = rawTab === 'idcard' ? 'overview' : rawTab; // overview, fees, academics
 
   const setActiveTab = (tab) => {
     const next = new URLSearchParams(searchParams);
@@ -96,17 +98,6 @@ const StudentProfile = () => {
   }
   const feeStructure = profile.feeStructure || fees.feeStructure || null;
   const academics = profile.academics || { classTeacher: null, subjects: [] };
-  const idCard = profile.idCard || {
-    schoolName: profile.school?.name || 'School ERP',
-    schoolAddress: profile.school?.address || '',
-    photo: student.photo || '',
-    studentName: `${student.firstName || ''} ${student.lastName || ''}`.trim(),
-    className: student.classRoom ? `${student.classRoom.name} - ${student.classRoom.section}` : 'N/A',
-    rollNo: student.rollNo || '',
-    admissionNo: student.admissionNo || '',
-    dob: student.dob ? new Date(student.dob).toLocaleDateString() : 'N/A',
-    parentPhone: student.parentPhone || '',
-  };
 
   const openTeacherEdit = () => {
     setEditForm({
@@ -152,11 +143,12 @@ const StudentProfile = () => {
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-2">
         <button
-          onClick={() => navigate(isTeacherOrStaff ? '/teacher/my-class' : '/students')}
+          type="button"
+          onClick={() => goBack(isTeacherOrStaff ? '/teacher/my-class' : '/students')}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>{isTeacherOrStaff ? 'Back to My Class' : 'Back to Students'}</span>
+          <span>Back</span>
         </button>
 
         <div className="flex items-center gap-1.5">
@@ -231,8 +223,8 @@ const StudentProfile = () => {
         </div>
       </div>
 
-      {/* 4 Segmented Tabs */}
-      <div className="grid grid-cols-4 bg-slate-200/80 p-1 rounded-2xl text-[11px] font-black text-center shadow-inner">
+      {/* 3 Segmented Tabs */}
+      <div className="grid grid-cols-3 bg-slate-200/80 p-1 rounded-2xl text-[11px] font-black text-center shadow-inner">
         <button
           type="button"
           onClick={() => setActiveTab('overview')}
@@ -259,15 +251,6 @@ const StudentProfile = () => {
           }`}
         >
           Academics
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('idcard')}
-          className={`py-2 px-1 rounded-xl transition-all cursor-pointer ${
-            activeTab === 'idcard' ? 'bg-white text-emerald-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          ID Card
         </button>
       </div>
 
@@ -663,72 +646,6 @@ const StudentProfile = () => {
               ))
             )}
           </div>
-        </div>
-      )}
-
-      {/* TAB 4: DIGITAL ID CARD & PRINT */}
-      {activeTab === 'idcard' && (
-        <div className="space-y-4">
-          <div
-            id="student-id-card"
-            className="w-full max-w-sm mx-auto bg-white rounded-3xl border-2 border-emerald-600 shadow-xl overflow-hidden text-center relative"
-          >
-            {/* ID Card Top Header */}
-            <div className="bg-emerald-800 text-white p-3 space-y-0.5">
-              <h3 className="font-black text-xs uppercase tracking-tight">{idCard.schoolName}</h3>
-              <p className="text-[9px] text-emerald-200">{idCard.schoolAddress}</p>
-            </div>
-
-            <div className="p-4 space-y-3">
-              {idCard.photo ? (
-                <img
-                  src={idCard.photo}
-                  alt="Student"
-                  className="w-20 h-20 rounded-2xl mx-auto object-cover border-2 border-emerald-600"
-                />
-              ) : (
-                <div className="w-20 h-20 rounded-2xl bg-emerald-100 text-emerald-800 font-black text-2xl flex items-center justify-center mx-auto border-2 border-emerald-600">
-                  {idCard.studentName.charAt(0)}
-                </div>
-              )}
-
-              <div>
-                <h4 className="text-sm font-black text-slate-900">{idCard.studentName}</h4>
-                <p className="text-[11px] font-extrabold text-emerald-700">{idCard.className}</p>
-              </div>
-
-              <div className="bg-slate-50 rounded-xl p-2.5 text-[10px] space-y-1 text-left font-mono">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Roll No:</span>
-                  <span className="font-bold text-slate-800">{idCard.rollNo}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Admission No:</span>
-                  <span className="font-bold text-slate-800">{idCard.admissionNo}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Date of Birth:</span>
-                  <span className="font-bold text-slate-800">{idCard.dob}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Emergency Phone:</span>
-                  <span className="font-bold text-slate-800">{idCard.parentPhone}</span>
-                </div>
-              </div>
-
-              <div className="pt-2 text-[9px] text-slate-400 font-bold border-t border-slate-100">
-                OFFICIAL STUDENT IDENTITY CARD
-              </div>
-            </div>
-          </div>
-
-          <button
-            onClick={() => window.print()}
-            className="w-full max-w-sm mx-auto py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-2xl shadow-md shadow-emerald-600/30 flex items-center justify-center gap-2"
-          >
-            <Printer className="w-4 h-4" />
-            <span>Print Student ID Card</span>
-          </button>
         </div>
       )}
 

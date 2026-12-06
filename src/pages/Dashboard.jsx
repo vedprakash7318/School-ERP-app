@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { InlineLoader } from '../components/SkeletonLoader';
+import { InlineLoader, SyncBadge } from '../components/SkeletonLoader';
 import TeacherDashboardSection from '../components/TeacherDashboardSection';
 import { getCached, setCached } from '../utils/fastCache';
 import { Link } from 'react-router-dom';
@@ -29,6 +29,7 @@ const Dashboard = () => {
   const cachedDash = getCached('dashboard');
   const [data, setData] = useState(cachedDash);
   const [loading, setLoading] = useState(!cachedDash);
+  const [fetching, setFetching] = useState(false);
 
   const isTeacherOrStaff = ['STAFF', 'TEACHER'].includes(user?.role);
 
@@ -41,6 +42,7 @@ const Dashboard = () => {
   }, [isTeacherOrStaff]);
 
   const fetchDashboard = async () => {
+    setFetching(true);
     try {
       const res = await api.get('/school-admin/dashboard');
       if (res.data.success) {
@@ -54,6 +56,7 @@ const Dashboard = () => {
       console.error(err);
     } finally {
       setLoading(false);
+      setFetching(false);
     }
   };
 
@@ -103,8 +106,9 @@ const Dashboard = () => {
               <h2 className="text-base sm:text-lg font-black text-white leading-tight mt-0.5">
                 {user?.name || 'Administrator'}
               </h2>
-              <p className="text-[10px] text-emerald-200/80 font-medium">
-                {todayFormatted}
+              <p className="text-[10px] text-emerald-200/80 font-medium flex items-center gap-2">
+                <span>{todayFormatted}</span>
+                {fetching && data && <SyncBadge active label="Refreshing..." />}
               </p>
             </div>
 

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../services/api';
 import Pagination from '../components/Pagination';
-import { InlineLoader } from '../components/SkeletonLoader';
+import { InlineLoader, SyncBadge } from '../components/SkeletonLoader';
 import { getCached, setCached } from '../utils/fastCache';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -50,6 +50,7 @@ const Staff = () => {
   );
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(!cachedStaff);
+  const [fetching, setFetching] = useState(false);
   const isFirstRender = useRef(true);
 
   useEffect(() => {
@@ -62,7 +63,32 @@ const Staff = () => {
       const timer = setTimeout(() => {
         fetchStaff(pagination.page, search);
       }, 250);
-      return () => clearTimeout(timer);
+      const isHiddenForPrincipal = (member) => {
+    const memberEmail = (member.email || '').toLowerCase().trim();
+    const myEmail = (user?.email || '').toLowerCase().trim();
+    const isPrincipalRow =
+      member.isPrincipal ||
+      member.employeeCode === 'PRINCIPAL' ||
+      (member.designation || '').toLowerCase().trim() === 'principal';
+    const isSelfRow = member.isSelf || (myEmail && memberEmail && memberEmail === myEmail);
+    return user?.role === 'PRINCIPAL' && (isPrincipalRow || isSelfRow);
+  };
+
+  const isProtectedMember = (member) => {
+    const memberEmail = (member.email || '').toLowerCase().trim();
+    const myEmail = (user?.email || '').toLowerCase().trim();
+    return Boolean(
+      member.isPrincipal ||
+        member.isSelf ||
+        member.employeeCode === 'PRINCIPAL' ||
+        (member.designation || '').toLowerCase().trim() === 'principal' ||
+        (myEmail && memberEmail && memberEmail === myEmail)
+    );
+  };
+
+  const visibleStaff = staff.filter((member) => !isHiddenForPrincipal(member));
+
+  return () => clearTimeout(timer);
     } else {
       fetchApplications();
     }
@@ -73,6 +99,7 @@ const Staff = () => {
     if (!cacheKey || !getCached(cacheKey)) {
       setLoading(true);
     }
+    setFetching(true);
     try {
       const res = await api.get('/school-admin/staff', {
         params: { page, limit: 10, search: searchQuery },
@@ -86,6 +113,7 @@ const Staff = () => {
       console.error(err);
     } finally {
       setLoading(false);
+      setFetching(false);
     }
   };
 
@@ -133,6 +161,31 @@ const Staff = () => {
     }
   };
 
+  const isHiddenForPrincipal = (member) => {
+    const memberEmail = (member.email || '').toLowerCase().trim();
+    const myEmail = (user?.email || '').toLowerCase().trim();
+    const isPrincipalRow =
+      member.isPrincipal ||
+      member.employeeCode === 'PRINCIPAL' ||
+      (member.designation || '').toLowerCase().trim() === 'principal';
+    const isSelfRow = member.isSelf || (myEmail && memberEmail && memberEmail === myEmail);
+    return user?.role === 'PRINCIPAL' && (isPrincipalRow || isSelfRow);
+  };
+
+  const isProtectedMember = (member) => {
+    const memberEmail = (member.email || '').toLowerCase().trim();
+    const myEmail = (user?.email || '').toLowerCase().trim();
+    return Boolean(
+      member.isPrincipal ||
+        member.isSelf ||
+        member.employeeCode === 'PRINCIPAL' ||
+        (member.designation || '').toLowerCase().trim() === 'principal' ||
+        (myEmail && memberEmail && memberEmail === myEmail)
+    );
+  };
+
+  const visibleStaff = staff.filter((member) => !isHiddenForPrincipal(member));
+
   return (
     <div className="p-4 space-y-4 pb-36 max-w-full">
       {/* Top Segmented Controls: Approved Faculty vs Self-Onboarding */}
@@ -161,17 +214,18 @@ const Staff = () => {
           <h2 className="text-base font-extrabold text-slate-900">
             {activeTab === 'approved' ? 'Faculty Directory' : 'Pending Applications'}
           </h2>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-slate-500 flex items-center gap-2">
             {activeTab === 'approved' ? (
-              <>
+              <span>
                 Total Staff:{' '}
                 <span className="font-bold text-slate-700">
-                  {loading && staff.length === 0 ? '...' : pagination.totalRecords}
+                  {loading && visibleStaff.length === 0 ? '...' : pagination.totalRecords}
                 </span>
-              </>
+              </span>
             ) : (
-              `Pending Review: ${applications.length}`
+              <span>Pending Review: {applications.length}</span>
             )}
+            <SyncBadge active={fetching && (visibleStaff.length > 0 || applications.length > 0)} />
           </p>
         </div>
         {activeTab === 'approved' && (
@@ -215,9 +269,9 @@ const Staff = () => {
       {/* TAB 1: Approved Staff List */}
       {activeTab === 'approved' && (
         <div className="space-y-2.5">
-          {loading && staff.length === 0 ? (
+          {loading && visibleStaff.length === 0 ? (
             <InlineLoader label="Loading staff..." compact />
-          ) : staff.length === 0 ? (
+          ) : visibleStaff.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-xs space-y-2">
               <p>No staff found.</p>
               {isExpired ? (
@@ -242,7 +296,9 @@ const Staff = () => {
               )}
             </div>
           ) : (
-            staff.map((member) => (
+            visibleStaff.map((member) => {
+              const protectedMember = isProtectedMember(member);
+              return (
               <div
                 key={member.id}
                 className="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 flex flex-col gap-2 hover:border-emerald-300 transition-colors"
@@ -280,45 +336,49 @@ const Staff = () => {
                     >
                       <Eye className="w-4 h-4" />
                     </Link>
-                    {isExpired ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          toast.lock('Subscription expired. Editing staff records is disabled.')
-                        }
-                        title="Editing disabled in Read-Only mode"
-                        className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200"
-                      >
-                        <Lock className="w-3.5 h-3.5" />
-                      </button>
-                    ) : (
-                      <Link
-                        to={`/staff/${member.id}/edit`}
-                        title="Edit Staff"
-                        className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-emerald-50 text-slate-500 hover:text-emerald-700 active:scale-90 transition-all border border-slate-200/80 shadow-2xs"
-                      >
-                        <Edit2 className="w-4 h-4" />
-                      </Link>
+                    {!protectedMember && (
+                      isExpired ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            toast.lock('Subscription expired. Editing staff records is disabled.')
+                          }
+                          title="Editing disabled in Read-Only mode"
+                          className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200"
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                        </button>
+                      ) : (
+                        <Link
+                          to={`/staff/${member.id}/edit`}
+                          title="Edit Staff"
+                          className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-emerald-50 text-slate-500 hover:text-emerald-700 active:scale-90 transition-all border border-slate-200/80 shadow-2xs"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </Link>
+                      )
                     )}
-                    {isExpired ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          toast.lock('Subscription expired. Deleting staff records is disabled.')
-                        }
-                        title="Deleting disabled in Read-Only mode"
-                        className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200"
-                      >
-                        <Lock className="w-3.5 h-3.5" />
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => handleDelete(member)}
-                        title="Delete Staff"
-                        className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-500 hover:text-rose-600 active:scale-90 transition-all border border-slate-200/80 shadow-2xs"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                    {!protectedMember && (
+                      isExpired ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            toast.lock('Subscription expired. Deleting staff records is disabled.')
+                          }
+                          title="Deleting disabled in Read-Only mode"
+                          className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200"
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => handleDelete(member)}
+                          title="Delete Staff"
+                          className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-500 hover:text-rose-600 active:scale-90 transition-all border border-slate-200/80 shadow-2xs"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )
                     )}
                   </div>
                 </div>
@@ -333,7 +393,8 @@ const Staff = () => {
                   </div>
                 </div>
               </div>
-            ))
+              );
+            })
           )}
 
           <Pagination
@@ -346,10 +407,8 @@ const Staff = () => {
       {/* TAB 2: Pending Applications from Public Portal */}
       {activeTab === 'applications' && (
         <div className="space-y-2.5">
-          {loading ? (
-            <div className="text-center py-12">
-              <div className="inline-block w-7 h-7 border-3 border-amber-600 border-t-transparent rounded-full animate-spin"></div>
-            </div>
+          {loading && applications.length === 0 ? (
+            <InlineLoader label="Loading applications..." compact />
           ) : applications.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-xs">
               No pending staff onboarding applications.

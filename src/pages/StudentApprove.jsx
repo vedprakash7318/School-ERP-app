@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import { InlineLoader } from '../components/SkeletonLoader';
+import { useSmartBack } from '../utils/navigation';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
@@ -27,6 +29,7 @@ const StudentApprove = () => {
 
   const { id } = useParams();
   const navigate = useNavigate();
+  const goBack = useSmartBack('/students');
 
   const [student, setStudent] = useState(null);
   const [classes, setClasses] = useState([]);
@@ -99,7 +102,7 @@ const StudentApprove = () => {
     setSubmitting(true);
     try {
       await api.delete(`/school-admin/students/${id}`);
-      navigate('/students', { replace: true });
+      goBack('/students', { replace: true });
     } catch (err) {
       toast.error('Failed to reject application');
       setSubmitting(false);
@@ -107,24 +110,20 @@ const StudentApprove = () => {
   };
 
   if (loading) {
-    return (
-      <div className="p-8 text-center text-xs text-slate-500 font-semibold flex flex-col items-center justify-center min-h-[300px]">
-        <div className="w-8 h-8 border-3 border-emerald-500 border-t-transparent rounded-full animate-spin mb-3"></div>
-        <span>Loading Application...</span>
-      </div>
-    );
+    return <InlineLoader label="Loading application..." />;
   }
 
   if (!student) {
     return (
       <div className="p-4 space-y-4 max-w-full">
-        <Link
-          to="/students"
+        <button
+          type="button"
+          onClick={() => goBack('/students')}
           className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 bg-white px-3 py-1.5 rounded-xl border border-slate-200"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Students</span>
-        </Link>
+          <span>Back</span>
+        </button>
         <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-2xl flex items-center gap-2">
           <AlertCircle className="w-5 h-5 text-rose-600 flex-shrink-0" />
           <span>{errorMsg || 'Student application not found.'}</span>
@@ -137,13 +136,14 @@ const StudentApprove = () => {
     <div className="px-3.5 pt-2 pb-28 space-y-3.5 max-w-full">
       {/* Top Header */}
       <div className="flex items-center justify-between pt-1">
-        <Link
-          to="/students"
+        <button
+          type="button"
+          onClick={() => goBack('/students')}
           className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-xs active:scale-95 transition-transform"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Directory</span>
-        </Link>
+          <span>Back</span>
+        </button>
         <span className="text-[10px] font-mono font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200">
           Pending Verification
         </span>

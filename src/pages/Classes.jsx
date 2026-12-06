@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../services/api';
 import Pagination from '../components/Pagination';
-import { InlineLoader } from '../components/SkeletonLoader';
+import { InlineLoader, SyncBadge } from '../components/SkeletonLoader';
 import { getCached, setCached } from '../utils/fastCache';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -37,6 +37,7 @@ const Classes = () => {
   );
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(!cachedClasses);
+  const [fetching, setFetching] = useState(false);
   const isFirstRender = useRef(true);
 
   useEffect(() => {
@@ -56,6 +57,7 @@ const Classes = () => {
     if (!cacheKey || !getCached(cacheKey)) {
       setLoading(true);
     }
+    setFetching(true);
     try {
       const res = await api.get('/school-admin/classes', {
         params: { page, limit: 10, search: searchQuery },
@@ -69,6 +71,7 @@ const Classes = () => {
       console.error(err);
     } finally {
       setLoading(false);
+      setFetching(false);
     }
   };
 
@@ -96,11 +99,14 @@ const Classes = () => {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-base font-extrabold text-slate-900">Classrooms & Sections</h2>
-          <p className="text-[11px] text-slate-500">
-            Active Classes:{' '}
-            <span className="font-bold text-slate-700">
-              {loading && classes.length === 0 ? '...' : pagination.totalRecords}
+          <p className="text-[11px] text-slate-500 flex items-center gap-2">
+            <span>
+              Active Classes:{' '}
+              <span className="font-bold text-slate-700">
+                {loading && classes.length === 0 ? '...' : pagination.totalRecords}
+              </span>
             </span>
+            <SyncBadge active={fetching && classes.length > 0} />
           </p>
         </div>
         {isExpired ? (

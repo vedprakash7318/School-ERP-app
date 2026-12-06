@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { InlineLoader } from '../components/SkeletonLoader';
+import { useSmartBack } from '../utils/navigation';
 import api from '../services/api';
 import {
   ArrowLeft,
@@ -64,7 +65,7 @@ const StudentAdmission = () => {
   const isExpired = sub
     ? sub.status === 'EXPIRED' || sub.isExpired === true || !isDateValid
     : authExpired;
-  const navigate = useNavigate();
+  const goBack = useSmartBack('/students');
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -373,12 +374,13 @@ const StudentAdmission = () => {
             <span>+ Admit Another Student</span>
           </button>
 
-          <Link
-            to="/students"
+          <button
+            type="button"
+            onClick={() => goBack('/students')}
             className="w-full py-2.5 text-center text-xs font-bold text-slate-500 hover:text-slate-800 block"
           >
-            ← Back to Student Directory
-          </Link>
+            ← Back
+          </button>
         </div>
       </div>
     );
@@ -393,13 +395,14 @@ const StudentAdmission = () => {
     <div className="px-3.5 pt-2 pb-28 space-y-3.5 max-w-full">
       {/* Top Header Navigation */}
       <div className="flex items-center justify-between pt-1">
-        <Link
-          to="/students"
+        <button
+          type="button"
+          onClick={() => goBack('/students')}
           className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-xs active:scale-95 transition-transform"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back</span>
-        </Link>
+        </button>
         <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200/80">
           Session: {activeSession?.name || 'Active Session'}
         </span>

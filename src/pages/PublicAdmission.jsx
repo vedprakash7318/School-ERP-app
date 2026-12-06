@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
 import { useToast } from '../context/ToastContext';
+import { InlineLoader } from '../components/SkeletonLoader';
 import {
   School,
   GraduationCap,
@@ -143,7 +144,9 @@ const PublicAdmission = () => {
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-        <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+        <div className="bg-white/95 rounded-2xl px-6 py-4 shadow-xl">
+          <InlineLoader label="Loading admission portal..." compact />
+        </div>
       </div>
     );
   }

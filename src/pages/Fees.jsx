@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../services/api';
 import Pagination from '../components/Pagination';
-import { InlineLoader } from '../components/SkeletonLoader';
+import { InlineLoader, SyncBadge } from '../components/SkeletonLoader';
 import { getCached, setCached } from '../utils/fastCache';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -34,6 +34,7 @@ const Fees = () => {
   );
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(!cachedFees);
+  const [fetching, setFetching] = useState(false);
   const isFirstRender = useRef(true);
 
   useEffect(() => {
@@ -53,6 +54,7 @@ const Fees = () => {
     if (!cacheKey || !getCached(cacheKey)) {
       setLoading(true);
     }
+    setFetching(true);
     try {
       const res = await api.get('/school-admin/fees/receipts', {
         params: { page, limit: 10, search: searchQuery },
@@ -66,6 +68,7 @@ const Fees = () => {
       console.error(err);
     } finally {
       setLoading(false);
+      setFetching(false);
     }
   };
 
@@ -75,10 +78,13 @@ const Fees = () => {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-base font-extrabold text-slate-900">Fee Accounting</h2>
-          <p className="text-[11px] text-slate-500">
-            {loading && receipts.length === 0
-              ? 'Loading receipts...'
-              : `Collect fees, ledger tracking & receipts • ${pagination.totalRecords} Issued`}
+          <p className="text-[11px] text-slate-500 flex items-center gap-2">
+            <span>
+              {loading && receipts.length === 0
+                ? 'Loading receipts...'
+                : `Collect fees, ledger tracking & receipts • ${pagination.totalRecords} Issued`}
+            </span>
+            <SyncBadge active={fetching && receipts.length > 0} />
           </p>
         </div>
         <div className="flex items-center gap-2">

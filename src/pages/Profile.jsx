@@ -60,7 +60,7 @@ const Profile = () => {
     } else {
       next.set('tab', view);
     }
-    setSearchParams(next, { replace: true });
+    setSearchParams(next);
   };
 
   // School details and users list
@@ -2092,11 +2092,8 @@ const Profile = () => {
               </button>
             </div>
 
-            {loadingFeeStructures ? (
-              <div className="p-8 text-center bg-white rounded-2xl border border-slate-200">
-                <div className="w-6 h-6 border-2 border-teal-500 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
-                <span className="text-xs text-slate-400">Loading fee structures...</span>
-              </div>
+            {loadingFeeStructures && feeStructures.length === 0 ? (
+              <InlineLoader label="Loading fee structures..." compact />
             ) : feeStructures.length === 0 ? (
               <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-2.5">
                 <div className="w-10 h-10 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto">

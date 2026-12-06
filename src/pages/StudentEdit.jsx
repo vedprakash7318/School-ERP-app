@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import api from '../services/api';
+import { InlineLoader } from '../components/SkeletonLoader';
+import { useSmartBack } from '../utils/navigation';
 import { useAuth } from '../context/AuthContext';
 import {
   ArrowLeft,
@@ -21,7 +23,7 @@ const StudentEdit = () => {
   const isExpired = !user?.isSubscriptionActive;
 
   const { id } = useParams();
-  const navigate = useNavigate();
+  const goBack = useSmartBack(`/students/${id}`);
 
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -105,7 +107,7 @@ const StudentEdit = () => {
     try {
       const res = await api.put(`/school-admin/students/${id}`, form);
       if (res.data.success) {
-        navigate(`/students/${id}`, { replace: true });
+        goBack(`/students/${id}`, { replace: true });
       }
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Failed to update student.');
@@ -115,25 +117,21 @@ const StudentEdit = () => {
   };
 
   if (loading) {
-    return (
-      <div className="p-8 text-center text-xs text-slate-500 font-semibold flex flex-col items-center justify-center min-h-[300px]">
-        <div className="w-8 h-8 border-3 border-emerald-500 border-t-transparent rounded-full animate-spin mb-3"></div>
-        <span>Loading Student Data...</span>
-      </div>
-    );
+    return <InlineLoader label="Loading student data..." />;
   }
 
   return (
     <div className="px-3.5 pt-2 pb-28 space-y-3.5 max-w-full">
       {/* Top Header */}
       <div className="flex items-center justify-between pt-1">
-        <Link
-          to={`/students/${id}`}
+        <button
+          type="button"
+          onClick={() => goBack(`/students/${id}`)}
           className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-xs active:scale-95 transition-transform"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Profile</span>
-        </Link>
+          <span>Back</span>
+        </button>
         <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200">
           Adm: {form.admissionNo}
         </span>

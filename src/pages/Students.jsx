@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../services/api';
 import Pagination from '../components/Pagination';
-import { InlineLoader } from '../components/SkeletonLoader';
+import { InlineLoader, SyncBadge } from '../components/SkeletonLoader';
 import { getCached, setCached } from '../utils/fastCache';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -51,6 +51,7 @@ const Students = () => {
   const [search, setSearch] = useState('');
   const [classFilter, setClassFilter] = useState('');
   const [loading, setLoading] = useState(!cachedStudents);
+  const [fetching, setFetching] = useState(false);
   const isFirstRender = useRef(true);
 
   useEffect(() => {
@@ -86,6 +87,7 @@ const Students = () => {
     if (!cacheKey || !getCached(cacheKey)) {
       setLoading(true);
     }
+    setFetching(true);
     try {
       const res = await api.get('/school-admin/students', {
         params: { page, limit: 10, search: searchQuery, classId, status },
@@ -99,6 +101,7 @@ const Students = () => {
       console.error(err);
     } finally {
       setLoading(false);
+      setFetching(false);
     }
   };
 
@@ -147,11 +150,14 @@ const Students = () => {
           <h2 className="text-base font-extrabold text-slate-900">
             {activeTab === 'enrolled' ? 'Student Directory' : 'Pending Verification'}
           </h2>
-          <p className="text-[11px] text-slate-500">
-            Total Count:{' '}
-            <span className="font-bold text-slate-700">
-              {loading && students.length === 0 ? '...' : pagination.totalRecords}
+          <p className="text-[11px] text-slate-500 flex items-center gap-2">
+            <span>
+              Total Count:{' '}
+              <span className="font-bold text-slate-700">
+                {loading && students.length === 0 ? '...' : pagination.totalRecords}
+              </span>
             </span>
+            <SyncBadge active={fetching && students.length > 0} />
           </p>
         </div>
         {activeTab === 'enrolled' && (

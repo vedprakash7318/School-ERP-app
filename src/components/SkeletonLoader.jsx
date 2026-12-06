@@ -15,6 +15,16 @@ export const InlineLoader = ({ label = 'Loading...', compact = false }) => (
   </div>
 );
 
+export const SyncBadge = ({ active, label = 'Updating...' }) => {
+  if (!active) return null;
+  return (
+    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+      <Loader2 className="w-3 h-3 animate-spin" />
+      <span>{label}</span>
+    </span>
+  );
+};
+
 export const Skeleton = ({ className = '', style }) => (
   <div style={style} className={`bg-slate-200/70 rounded-xl ${className}`} />
 );

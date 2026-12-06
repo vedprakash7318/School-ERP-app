@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import { InlineLoader } from '../components/SkeletonLoader';
+import { useSmartBack } from '../utils/navigation';
 import {
   ArrowLeft,
   BookOpen,
@@ -16,16 +18,9 @@ import {
 const AssignSubject = () => {
   const { user } = useAuth();
   const isExpired = !user?.isSubscriptionActive;
-  const navigate = useNavigate();
+  const goBack = useSmartBack('/subjects');
   const location = useLocation();
   const fromPath = location.state?.from || '/subjects';
-  const backLabel =
-    location.state?.fromLabel ||
-    (fromPath.startsWith('/classes/')
-      ? 'Back to Class'
-      : fromPath === '/classes'
-      ? 'Back to Classes'
-      : 'Back to Subjects');
   const preselectedClassId = location.state?.classId || '';
 
   const [classes, setClasses] = useState([]);
@@ -110,7 +105,7 @@ const AssignSubject = () => {
       };
       const res = await api.post('/school-admin/subjects/assign', payload);
       if (res.data.success) {
-        navigate(fromPath, { replace: true });
+        goBack('/subjects', { replace: true });
       }
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Failed to assign subject.');
@@ -120,12 +115,7 @@ const AssignSubject = () => {
   };
 
   if (loading) {
-    return (
-      <div className="p-8 text-center text-xs text-slate-500 font-semibold flex flex-col items-center justify-center min-h-[300px]">
-        <div className="w-8 h-8 border-3 border-emerald-500 border-t-transparent rounded-full animate-spin mb-3"></div>
-        <span>Loading Assignment Data...</span>
-      </div>
-    );
+    return <InlineLoader label="Loading assignment data..." />;
   }
 
   return (
@@ -134,11 +124,11 @@ const AssignSubject = () => {
       <div className="flex items-center justify-between pt-1">
         <button
           type="button"
-          onClick={() => (location.state?.from ? navigate(fromPath) : navigate(-1))}
+          onClick={() => goBack('/subjects')}
           className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-xs active:scale-95 transition-transform"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>{backLabel}</span>
+          <span>Back</span>
         </button>
         <span className="text-[10px] font-mono font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-xl border border-indigo-200">
           Faculty Mapping

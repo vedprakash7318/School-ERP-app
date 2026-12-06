@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import { InlineLoader } from '../components/SkeletonLoader';
+import { useSmartBack } from '../utils/navigation';
 import {
   ArrowLeft,
   Users2,
@@ -19,7 +21,7 @@ const StaffForm = () => {
   const { user } = useAuth();
   const isExpired = !user?.isSubscriptionActive;
   const { id } = useParams();
-  const navigate = useNavigate();
+  const goBack = useSmartBack('/staff');
   const isEditing = Boolean(id);
 
   const [loading, setLoading] = useState(isEditing);
@@ -104,19 +106,19 @@ const StaffForm = () => {
       setErrorMsg('Email Address is required for teacher login account.');
       return;
     }
-    if (!form.designation.trim()) {
-      setErrorMsg('Designation is required.');
-      return;
-    }
 
     setSubmitting(true);
     try {
+      const payload = {
+        ...form,
+        designation: form.designation?.trim() || 'Teacher',
+      };
       if (isEditing) {
-        await api.put(`/school-admin/staff/${id}`, form);
+        await api.put(`/school-admin/staff/${id}`, payload);
       } else {
-        await api.post('/school-admin/staff', form);
+        await api.post('/school-admin/staff', payload);
       }
-      navigate('/staff', { replace: true });
+      goBack('/staff', { replace: true });
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Operation failed.');
     } finally {
@@ -125,25 +127,21 @@ const StaffForm = () => {
   };
 
   if (loading) {
-    return (
-      <div className="p-8 text-center text-xs text-slate-500 font-semibold flex flex-col items-center justify-center min-h-[300px]">
-        <div className="w-8 h-8 border-3 border-emerald-500 border-t-transparent rounded-full animate-spin mb-3"></div>
-        <span>Loading Staff Details...</span>
-      </div>
-    );
+    return <InlineLoader label="Loading staff details..." />;
   }
 
   return (
     <div className="px-3.5 pt-2 pb-28 space-y-3.5 max-w-full">
       {/* Top Header */}
       <div className="flex items-center justify-between pt-1">
-        <Link
-          to="/staff"
+        <button
+          type="button"
+          onClick={() => goBack('/staff')}
           className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-xs active:scale-95 transition-transform"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Staff</span>
-        </Link>
+          <span>Back</span>
+        </button>
         <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200">
           {isEditing ? 'Edit Faculty' : 'New Faculty'}
         </span>
@@ -242,26 +240,6 @@ const StaffForm = () => {
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[10px] font-bold text-slate-700 mb-1">Designation *</label>
-              <select
-                disabled={isExpired}
-                value={form.designation}
-                onChange={(e) => setForm({ ...form, designation: e.target.value })}
-                className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-500"
-              >
-                <option value="Principal">Principal</option>
-                <option value="Teacher">Teacher</option>
-                <option value="Senior Teacher">Senior Teacher</option>
-                <option value="HOD">HOD (Head of Dept)</option>
-                <option value="Accountant">Accountant / Cashier</option>
-                <option value="Librarian">Librarian</option>
-                <option value="Lab Assistant">Lab Assistant</option>
-                <option value="Administrative Staff">Administrative Staff</option>
-                <option value="Security / Support">Support Staff</option>
-              </select>
-            </div>
-
-            <div>
               <label className="block text-[10px] font-bold text-slate-700 mb-1">Monthly Salary (₹)</label>
               <input
                 type="number"
@@ -270,22 +248,6 @@ const StaffForm = () => {
                 onChange={(e) => setForm({ ...form, salary: e.target.value })}
                 placeholder="e.g. 45000"
                 className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-mono font-bold text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-500"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                Department
-              </label>
-              <input
-                type="text"
-                disabled={isExpired}
-                value={form.department}
-                onChange={(e) => setForm({ ...form, department: e.target.value })}
-                placeholder="e.g. Science, Primary"
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-500"
               />
             </div>
 

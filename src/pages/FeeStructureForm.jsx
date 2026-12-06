@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
+import { InlineLoader } from '../components/SkeletonLoader';
+import { useSmartBack } from '../utils/navigation';
 import { useAuth } from '../context/AuthContext';
 import {
   ArrowLeft,
@@ -19,11 +21,12 @@ const FeeStructureForm = () => {
   const isExpired = !user?.isSubscriptionActive;
 
   const { id } = useParams();
-  const navigate = useNavigate();
+  const goBack = useSmartBack('/fee-structure');
   const isEditing = Boolean(id && id !== 'undefined');
 
   const [activeSession, setActiveSession] = useState(null);
   const [classes, setClasses] = useState([]);
+  const [existingStructures, setExistingStructures] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -45,19 +48,43 @@ const FeeStructureForm = () => {
 
   const fetchInitialData = async () => {
     try {
-      const [sessRes, clsRes] = await Promise.all([
+      const [sessRes, clsRes, fsListRes] = await Promise.all([
         api.get('/school-admin/sessions'),
         api.get('/school-admin/classes', { params: { limit: 100 } }),
+        api.get('/school-admin/fee-structures').catch(() => ({ data: { success: false, data: [] } })),
       ]);
 
+      let active = null;
       if (sessRes.data.success) {
-        const active = sessRes.data.data.find((s) => s.isActive);
-        setActiveSession(active || null);
+        active = sessRes.data.data.find((s) => s.isActive) || null;
+        setActiveSession(active);
       }
+
+      const existingList = fsListRes.data?.success ? fsListRes.data.data || [] : [];
+      setExistingStructures(existingList);
+
+      const configuredSet = new Set(
+        existingList
+          .filter((st) => {
+            if (isEditing && (st.id === id || st._id === id)) return false;
+            if (!active) return true;
+            const sessId = st.academicSession?._id || st.academicSession?.id || st.academicSession;
+            return !sessId || sessId === (active.id || active._id);
+          })
+          .map((st) => (st.className || '').trim().toLowerCase())
+      );
+
       if (clsRes.data.success) {
-        setClasses(clsRes.data.data || []);
-        if (clsRes.data.data?.length > 0 && !isEditing) {
-          setForm((prev) => ({ ...prev, className: clsRes.data.data[0].name }));
+        const clsData = clsRes.data.data || [];
+        setClasses(clsData);
+        if (clsData.length > 0 && !isEditing) {
+          const firstAvailable = clsData.find(
+            (c) => !configuredSet.has((c.name || '').trim().toLowerCase())
+          );
+          setForm((prev) => ({
+            ...prev,
+            className: firstAvailable ? firstAvailable.name : '',
+          }));
         }
       }
 
@@ -118,6 +145,22 @@ const FeeStructureForm = () => {
       setErrorMsg('Please activate an Academic Session first in the Sessions module.');
       return;
     }
+    if (!form.className.trim()) {
+      setErrorMsg('Please select a class without an existing fee structure.');
+      return;
+    }
+
+    const activeSessId = activeSession.id || activeSession._id;
+    const duplicateForClass = existingStructures.find((st) => {
+      if (isEditing && (st.id === id || st._id === id)) return false;
+      const sessId = st.academicSession?._id || st.academicSession?.id || st.academicSession;
+      const sameSess = !sessId || sessId === activeSessId;
+      return sameSess && (st.className || '').trim().toLowerCase() === form.className.trim().toLowerCase();
+    });
+    if (duplicateForClass) {
+      setErrorMsg(`Fee structure already exists for "${form.className.trim()}". Please edit the existing structure instead.`);
+      return;
+    }
 
     if (form.heads.length === 0) {
       setErrorMsg('Please add at least one fee breakdown head.');
@@ -128,7 +171,7 @@ const FeeStructureForm = () => {
     try {
       const payload = {
         ...form,
-        academicSessionId: activeSession.id || activeSession._id,
+        academicSessionId: activeSessId,
         totalAnnualFee: calculatedTotal,
       };
 
@@ -138,7 +181,7 @@ const FeeStructureForm = () => {
         await api.post('/school-admin/fee-structures', payload);
       }
 
-      navigate('/fee-structure', { replace: true });
+      goBack('/fee-structure', { replace: true });
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Failed to save fee structure.');
     } finally {
@@ -147,28 +190,38 @@ const FeeStructureForm = () => {
   };
 
   if (loading) {
-    return (
-      <div className="p-8 text-center text-xs text-slate-500 font-semibold flex flex-col items-center justify-center min-h-[300px]">
-        <div className="w-8 h-8 border-3 border-emerald-500 border-t-transparent rounded-full animate-spin mb-3"></div>
-        <span>Loading Fee Structure Form...</span>
-      </div>
-    );
+    return <InlineLoader label="Loading fee structure form..." />;
   }
 
   // Unique class names from classes list
   const uniqueClassNames = Array.from(new Set(classes.map((c) => c.name)));
+  const activeSessId = activeSession?.id || activeSession?._id;
+  const configuredClassNames = new Set(
+    existingStructures
+      .filter((st) => {
+        if (isEditing && (st.id === id || st._id === id)) return false;
+        const sessId = st.academicSession?._id || st.academicSession?.id || st.academicSession;
+        return !activeSessId || !sessId || sessId === activeSessId;
+      })
+      .map((st) => (st.className || '').trim().toLowerCase())
+  );
+  const allClassesConfigured =
+    !isEditing &&
+    uniqueClassNames.length > 0 &&
+    uniqueClassNames.every((name) => configuredClassNames.has((name || '').trim().toLowerCase()));
 
   return (
     <div className="px-3.5 pt-2 pb-28 space-y-3.5 max-w-full">
       {/* Top Header */}
       <div className="flex items-center justify-between pt-1">
-        <Link
-          to="/fee-structure"
+        <button
+          type="button"
+          onClick={() => goBack('/fee-structure')}
           className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-xs active:scale-95 transition-transform"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Structures</span>
-        </Link>
+          <span>Back</span>
+        </button>
         <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200">
           Session: {activeSession?.name || 'Active'}
         </span>
@@ -206,16 +259,23 @@ const FeeStructureForm = () => {
               </label>
               {uniqueClassNames.length > 0 ? (
                 <select
-                  disabled={isExpired}
+                  disabled={isExpired || allClassesConfigured}
+                  required
                   value={form.className}
                   onChange={(e) => setForm({ ...form, className: e.target.value })}
                   className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-100 disabled:text-slate-500"
                 >
-                  {uniqueClassNames.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
+                  {allClassesConfigured && (
+                    <option value="">All classes already configured</option>
+                  )}
+                  {uniqueClassNames.map((name) => {
+                    const alreadyCreated = configuredClassNames.has((name || '').trim().toLowerCase());
+                    return (
+                      <option key={name} value={name} disabled={alreadyCreated}>
+                        {alreadyCreated ? `${name} (Already Created)` : name}
+                      </option>
+                    );
+                  })}
                 </select>
               ) : (
                 <input
@@ -344,11 +404,17 @@ const FeeStructureForm = () => {
           ) : (
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || allClassesConfigured}
               className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50 text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-emerald-700/25 flex items-center justify-center gap-2 active:scale-98 transition-all"
             >
               <CreditCard className="w-5 h-5" />
-              <span>{submitting ? 'Saving Fee Plan...' : 'Save & Publish Fee Structure'}</span>
+              <span>
+                {submitting
+                  ? 'Saving Fee Plan...'
+                  : allClassesConfigured
+                  ? 'All Classes Already Configured'
+                  : 'Save & Publish Fee Structure'}
+              </span>
             </button>
           )}
         </div>

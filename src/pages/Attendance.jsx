@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { InlineLoader } from '../components/SkeletonLoader';
+import { useSmartBack } from '../utils/navigation';
 
 const getTodayISTClient = () => {
   return new Intl.DateTimeFormat('en-CA', {
@@ -69,6 +70,7 @@ const formatTime = (iso) => {
 };
 
 const Attendance = () => {
+  const goBack = useSmartBack('/');
   const { user, isExpired: authExpired } = useAuth();
   const { toast } = useToast();
 
@@ -417,12 +419,13 @@ const Attendance = () => {
       {/* Top Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Link
-            to="/"
+          <button
+            type="button"
+            onClick={() => goBack('/')}
             className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-600 hover:text-slate-900 shadow-xs active:scale-95 transition-transform"
           >
             <ArrowLeft className="w-5 h-5" />
-          </Link>
+          </button>
           <div>
             <h1 className="text-base font-black text-slate-900 leading-tight">
               Staff Attendance

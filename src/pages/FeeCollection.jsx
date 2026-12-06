@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { InlineLoader } from '../components/SkeletonLoader';
+import { useSmartBack } from '../utils/navigation';
 import api from '../services/api';
 import UpiQrCode from '../components/UpiQrCode';
 import {
@@ -25,6 +26,7 @@ const FeeCollection = () => {
     ? sub.status === 'EXPIRED' || sub.isExpired === true || !isDateValid
     : authExpired;
   const navigate = useNavigate();
+  const goBack = useSmartBack('/fees');
   const [searchParams] = useSearchParams();
   const preselectedStudentId = searchParams.get('studentId') || '';
 
@@ -160,13 +162,14 @@ const FeeCollection = () => {
     <div className="px-3.5 pt-2 pb-28 space-y-3.5 max-w-full">
       {/* Top Header */}
       <div className="flex items-center justify-between pt-1">
-        <Link
-          to="/fees"
+        <button
+          type="button"
+          onClick={() => goBack('/fees')}
           className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-xs active:scale-95 transition-transform"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Fees</span>
-        </Link>
+          <span>Back</span>
+        </button>
         <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200">
           Fee Counter
         </span>

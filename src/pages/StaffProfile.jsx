@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import MonthlyAttendanceCalendar from '../components/MonthlyAttendanceCalendar';
 import api from '../services/api';
 import { InlineLoader } from '../components/SkeletonLoader';
 import { getCached, setCached } from '../utils/fastCache';
+import { useSmartBack } from '../utils/navigation';
 import {
   ArrowLeft,
   Edit2,
@@ -28,7 +29,7 @@ import {
 
 const StaffProfile = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
+  const goBack = useSmartBack('/staff');
   const { user, isExpired: authExpired } = useAuth();
   const { toast } = useToast();
 
@@ -127,16 +128,22 @@ const StaffProfile = () => {
     return (
       <div className="p-6 text-center space-y-3">
         <p className="text-sm font-bold text-slate-500">Staff profile not found.</p>
-        <Link
-          to="/staff"
+        <button
+          type="button"
+          onClick={() => goBack('/staff')}
           className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:underline"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to Staff</span>
-        </Link>
+          <span>Back</span>
+        </button>
       </div>
     );
   }
+
+  const isPrincipalOrSelf =
+    staff.employeeCode === 'PRINCIPAL' ||
+    (staff.designation || '').toLowerCase().trim() === 'principal' ||
+    Boolean(user?.email && staff.email && user.email.toLowerCase().trim() === staff.email.toLowerCase().trim());
 
   return (
     <div className="p-4 space-y-4 pb-32 max-w-full">
@@ -144,14 +151,14 @@ const StaffProfile = () => {
       <div className="flex items-center justify-between">
         <button
           type="button"
-          onClick={() => navigate('/staff')}
+          onClick={() => goBack('/staff')}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to Staff</span>
+          <span>Back</span>
         </button>
 
-        {canManageStaff && (
+        {canManageStaff && !isPrincipalOrSelf && (
           isExpired ? (
             <button
               type="button"

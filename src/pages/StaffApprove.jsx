@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
+import { InlineLoader } from '../components/SkeletonLoader';
+import { useSmartBack } from '../utils/navigation';
 import {
   ArrowLeft,
   Users2,
@@ -24,7 +26,7 @@ const StaffApprove = () => {
     ? sub.status === 'EXPIRED' || sub.isExpired === true || !isDateValid
     : authExpired;
   const { id } = useParams();
-  const navigate = useNavigate();
+  const goBack = useSmartBack('/staff');
 
   const [application, setApplication] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -77,7 +79,7 @@ const StaffApprove = () => {
     try {
       const res = await api.post(`/school-admin/staff/applications/${id}/approve`, form);
       if (res.data.success) {
-        navigate('/staff', { replace: true });
+        goBack('/staff', { replace: true });
       }
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Approval failed.');
@@ -95,7 +97,7 @@ const StaffApprove = () => {
     setSubmitting(true);
     try {
       await api.post(`/school-admin/staff/applications/${id}/reject`);
-      navigate('/staff', { replace: true });
+      goBack('/staff', { replace: true });
     } catch (err) {
       toast.error('Failed to reject application');
       setSubmitting(false);
@@ -103,24 +105,20 @@ const StaffApprove = () => {
   };
 
   if (loading) {
-    return (
-      <div className="p-8 text-center text-xs text-slate-500 font-semibold flex flex-col items-center justify-center min-h-[300px]">
-        <div className="w-8 h-8 border-3 border-emerald-500 border-t-transparent rounded-full animate-spin mb-3"></div>
-        <span>Loading Staff Application...</span>
-      </div>
-    );
+    return <InlineLoader label="Loading staff application..." />;
   }
 
   if (!application) {
     return (
       <div className="p-4 space-y-4 max-w-full">
-        <Link
-          to="/staff"
+        <button
+          type="button"
+          onClick={() => goBack('/staff')}
           className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 bg-white px-3 py-1.5 rounded-xl border border-slate-200"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Staff</span>
-        </Link>
+          <span>Back</span>
+        </button>
         <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-2xl flex items-center gap-2">
           <AlertCircle className="w-5 h-5 text-rose-600 flex-shrink-0" />
           <span>{errorMsg || 'Application not found.'}</span>
@@ -133,13 +131,14 @@ const StaffApprove = () => {
     <div className="px-3.5 pt-2 pb-28 space-y-3.5 max-w-full">
       {/* Top Header */}
       <div className="flex items-center justify-between pt-1">
-        <Link
-          to="/staff"
+        <button
+          type="button"
+          onClick={() => goBack('/staff')}
           className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-xs active:scale-95 transition-transform"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Staff</span>
-        </Link>
+          <span>Back</span>
+        </button>
         <span className="text-[10px] font-mono font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200">
           Verification
         </span>
@@ -206,23 +205,8 @@ const StaffApprove = () => {
       {/* Approval Allocation Form */}
       <form onSubmit={handleApprove} className="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 space-y-3 text-xs">
         <h4 className="text-xs font-extrabold text-slate-900 border-b border-slate-100 pb-1.5">
-          Approve & Allocate Position
+          Approve &amp; Activate Teacher Account
         </h4>
-
-        <div>
-          <label className="block text-[10px] font-bold text-slate-700 mb-1">
-            Assigned Designation *
-          </label>
-          <input
-            type="text"
-            required
-            disabled={isExpired}
-            value={form.designation}
-            onChange={(e) => setForm({ ...form, designation: e.target.value })}
-            placeholder="e.g. Senior Maths Teacher"
-            className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-500"
-          />
-        </div>
 
         <div>
           <label className="block text-[10px] font-bold text-slate-700 mb-1">

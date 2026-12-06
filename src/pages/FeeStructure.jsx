@@ -2,7 +2,10 @@ import React, { useState, useEffect } from 'react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { InlineLoader } from '../components/SkeletonLoader';
+import { useSmartBack } from '../utils/navigation';
 import {
+  ArrowLeft,
   Plus,
   Trash2,
   Lock,
@@ -13,6 +16,7 @@ import {
 import { Link } from 'react-router-dom';
 
 const FeeStructure = () => {
+  const goBack = useSmartBack('/fees');
   const { user, isExpired: authExpired } = useAuth();
   const { toast } = useToast();
   const sub = user?.subscription;
@@ -75,12 +79,14 @@ const FeeStructure = () => {
           </p>
         </div>
         <div className="flex gap-2">
-          <Link
-            to="/fees"
-            className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl"
+          <button
+            type="button"
+            onClick={() => goBack('/fees')}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl"
           >
-            &larr; Receipts
-          </Link>
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back</span>
+          </button>
           {isExpired ? (
             <button
               type="button"
@@ -108,9 +114,7 @@ const FeeStructure = () => {
       {/* List */}
       <div className="space-y-3">
         {loading ? (
-          <div className="text-center py-12">
-            <div className="inline-block w-8 h-8 border-3 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
-          </div>
+          <InlineLoader label="Loading fee structures..." compact />
         ) : structures.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-xs space-y-2">
             <p>No fee structures defined yet.</p>

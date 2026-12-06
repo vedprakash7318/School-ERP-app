@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
 import { InlineLoader } from '../components/SkeletonLoader';
+import { useSmartBack } from '../utils/navigation';
 import {
   ArrowLeft,
   GraduationCap,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 
 const TeacherClassStudents = () => {
+  const goBack = useSmartBack('/');
   const { user, isExpired: authExpired } = useAuth();
   const { toast } = useToast();
 
@@ -108,12 +110,13 @@ const TeacherClassStudents = () => {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Link
-            to="/"
+          <button
+            type="button"
+            onClick={() => goBack('/')}
             className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-600 hover:text-slate-900 shadow-xs active:scale-95 transition-transform"
           >
             <ArrowLeft className="w-5 h-5" />
-          </Link>
+          </button>
           <div>
             <h1 className="text-base font-black text-slate-900 leading-tight">
               My Class Students
