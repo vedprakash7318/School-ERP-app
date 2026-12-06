@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import LocationGuardBanner from './LocationGuardBanner';
+import { InlineLoader } from './SkeletonLoader';
+import { getCached, setCached } from '../utils/fastCache';
 import { getDeviceId, getDeviceLabel, getCurrentGPS } from '../utils/deviceId';
 import {
   CalendarCheck,
@@ -29,8 +31,9 @@ const TeacherDashboardSection = () => {
     ? sub.status === 'EXPIRED' || sub.isExpired === true || !isDateValid
     : authExpired;
 
-  const [overview, setOverview] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const cachedOverview = getCached('teacher-overview');
+  const [overview, setOverview] = useState(cachedOverview);
+  const [loading, setLoading] = useState(!cachedOverview);
   const [marking, setMarking] = useState(false);
 
   const loadOverview = useCallback(async () => {
@@ -38,6 +41,7 @@ const TeacherDashboardSection = () => {
       const res = await api.get('/school-admin/teacher-portal/overview');
       if (res.data.success) {
         setOverview(res.data.data);
+        setCached('teacher-overview', res.data.data);
       }
     } catch (err) {
       console.error(err);
@@ -76,14 +80,8 @@ const TeacherDashboardSection = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="p-4 space-y-3 animate-pulse">
-        <div className="h-36 bg-slate-200 rounded-3xl" />
-        <div className="h-28 bg-slate-200 rounded-3xl" />
-        <div className="h-32 bg-slate-200 rounded-3xl" />
-      </div>
-    );
+  if (loading && !overview) {
+    return <InlineLoader label="Loading workspace..." />;
   }
 
   const staff = overview?.staff;

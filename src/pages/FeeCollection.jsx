@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { FormSkeleton } from '../components/SkeletonLoader';
+import { InlineLoader } from '../components/SkeletonLoader';
 import api from '../services/api';
 import UpiQrCode from '../components/UpiQrCode';
 import {
@@ -153,7 +153,7 @@ const FeeCollection = () => {
   };
 
   if (loading) {
-    return <FormSkeleton fields={4} />;
+    return <InlineLoader label="Loading fee counter..." />;
   }
 
   return (

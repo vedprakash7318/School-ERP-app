@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { DashboardSkeleton } from '../components/SkeletonLoader';
+import { InlineLoader } from '../components/SkeletonLoader';
 import TeacherDashboardSection from '../components/TeacherDashboardSection';
+import { getCached, setCached } from '../utils/fastCache';
 import { Link } from 'react-router-dom';
 import {
   GraduationCap,
@@ -25,8 +26,9 @@ import {
 const Dashboard = () => {
   const { user, updateSubscriptionState } = useAuth();
   const { toast } = useToast();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const cachedDash = getCached('dashboard');
+  const [data, setData] = useState(cachedDash);
+  const [loading, setLoading] = useState(!cachedDash);
 
   const isTeacherOrStaff = ['STAFF', 'TEACHER'].includes(user?.role);
 
@@ -43,6 +45,7 @@ const Dashboard = () => {
       const res = await api.get('/school-admin/dashboard');
       if (res.data.success) {
         setData(res.data.data);
+        setCached('dashboard', res.data.data);
         if (res.data.data?.subscription) {
           updateSubscriptionState(res.data.data.subscription, res.data.data.isSubscriptionActive);
         }
@@ -78,8 +81,8 @@ const Dashboard = () => {
     return <TeacherDashboardSection />;
   }
 
-  if (loading) {
-    return <DashboardSkeleton />;
+  if (loading && !data) {
+    return <InlineLoader label="Loading dashboard..." />;
   }
 
   return (

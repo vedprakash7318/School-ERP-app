@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../services/api';
 import Pagination from '../components/Pagination';
+import { InlineLoader } from '../components/SkeletonLoader';
+import { getCached, setCached } from '../utils/fastCache';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -39,12 +41,16 @@ const Students = () => {
     setSearchParams(next, { replace: true });
   };
 
-  const [students, setStudents] = useState([]);
-  const [classes, setClasses] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, limit: 10, totalPages: 1, totalRecords: 0 });
+  const cachedStudents = activeTab === 'enrolled' ? getCached('students:enrolled:p1') : null;
+  const cachedClasses = getCached('classes:all');
+  const [students, setStudents] = useState(cachedStudents?.data || []);
+  const [classes, setClasses] = useState(cachedClasses || []);
+  const [pagination, setPagination] = useState(
+    cachedStudents?.pagination || { page: 1, limit: 10, totalPages: 1, totalRecords: 0 }
+  );
   const [search, setSearch] = useState('');
   const [classFilter, setClassFilter] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedStudents);
   const isFirstRender = useRef(true);
 
   useEffect(() => {
@@ -68,6 +74,7 @@ const Students = () => {
       const res = await api.get('/school-admin/classes', { params: { limit: 100 } });
       if (res.data.success) {
         setClasses(res.data.data);
+        setCached('classes:all', res.data.data);
       }
     } catch (err) {
       console.error(err);
@@ -75,7 +82,10 @@ const Students = () => {
   };
 
   const fetchStudents = async (page = 1, searchQuery = '', classId = '', status = 'ACTIVE') => {
-    setLoading(true);
+    const cacheKey = page === 1 && !searchQuery && !classId && status === 'ACTIVE' ? 'students:enrolled:p1' : null;
+    if (!cacheKey || !getCached(cacheKey)) {
+      setLoading(true);
+    }
     try {
       const res = await api.get('/school-admin/students', {
         params: { page, limit: 10, search: searchQuery, classId, status },
@@ -83,6 +93,7 @@ const Students = () => {
       if (res.data.success) {
         setStudents(res.data.data);
         setPagination(res.data.pagination);
+        if (cacheKey) setCached(cacheKey, { data: res.data.data, pagination: res.data.pagination });
       }
     } catch (err) {
       console.error(err);
@@ -138,11 +149,9 @@ const Students = () => {
           </h2>
           <p className="text-[11px] text-slate-500">
             Total Count:{' '}
-            {loading && students.length === 0 ? (
-              <span className="inline-block w-8 h-3 bg-slate-200 rounded animate-pulse align-middle" />
-            ) : (
-              <span className="font-bold text-slate-700">{pagination.totalRecords}</span>
-            )}
+            <span className="font-bold text-slate-700">
+              {loading && students.length === 0 ? '...' : pagination.totalRecords}
+            </span>
           </p>
         </div>
         {activeTab === 'enrolled' && (
@@ -217,33 +226,8 @@ const Students = () => {
 
       {/* Student Cards List */}
       <div className="space-y-2.5">
-        {loading ? (
-          <div className="space-y-2.5">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div
-                key={i}
-                className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs space-y-3 animate-pulse"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-slate-200 flex-shrink-0" />
-                    <div className="space-y-1.5 flex-1 min-w-0">
-                      <div className="w-32 h-3.5 bg-slate-200 rounded" />
-                      <div className="w-24 h-2.5 bg-slate-200 rounded" />
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-8 h-8 rounded-xl bg-slate-200" />
-                    <div className="w-8 h-8 rounded-xl bg-slate-200" />
-                  </div>
-                </div>
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                  <div className="w-24 h-3 bg-slate-200 rounded" />
-                  <div className="w-16 h-3 bg-slate-200 rounded" />
-                </div>
-              </div>
-            ))}
-          </div>
+        {loading && students.length === 0 ? (
+          <InlineLoader label="Loading students..." compact />
         ) : students.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-xs">
             {activeTab === 'enrolled' ? (

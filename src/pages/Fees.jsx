@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../services/api';
 import Pagination from '../components/Pagination';
+import { InlineLoader } from '../components/SkeletonLoader';
+import { getCached, setCached } from '../utils/fastCache';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
@@ -25,10 +27,13 @@ const Fees = () => {
     ? sub.status === 'EXPIRED' || sub.isExpired === true || !isDateValid
     : authExpired;
   const navigate = useNavigate();
-  const [receipts, setReceipts] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, limit: 10, totalPages: 1, totalRecords: 0 });
+  const cachedFees = getCached('fees:p1');
+  const [receipts, setReceipts] = useState(cachedFees?.data || []);
+  const [pagination, setPagination] = useState(
+    cachedFees?.pagination || { page: 1, limit: 10, totalPages: 1, totalRecords: 0 }
+  );
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedFees);
   const isFirstRender = useRef(true);
 
   useEffect(() => {
@@ -44,7 +49,10 @@ const Fees = () => {
   }, [search, pagination.page]);
 
   const fetchReceipts = async (page = 1, searchQuery = '') => {
-    setLoading(true);
+    const cacheKey = page === 1 && !searchQuery ? 'fees:p1' : null;
+    if (!cacheKey || !getCached(cacheKey)) {
+      setLoading(true);
+    }
     try {
       const res = await api.get('/school-admin/fees/receipts', {
         params: { page, limit: 10, search: searchQuery },
@@ -52,6 +60,7 @@ const Fees = () => {
       if (res.data.success) {
         setReceipts(res.data.data);
         setPagination(res.data.pagination);
+        if (cacheKey) setCached(cacheKey, { data: res.data.data, pagination: res.data.pagination });
       }
     } catch (err) {
       console.error(err);
@@ -67,11 +76,9 @@ const Fees = () => {
         <div>
           <h2 className="text-base font-extrabold text-slate-900">Fee Accounting</h2>
           <p className="text-[11px] text-slate-500">
-            {loading && receipts.length === 0 ? (
-              <span className="inline-block w-24 h-3 bg-slate-200 rounded animate-pulse align-middle" />
-            ) : (
-              `Collect fees, ledger tracking & receipts • ${pagination.totalRecords} Issued`
-            )}
+            {loading && receipts.length === 0
+              ? 'Loading receipts...'
+              : `Collect fees, ledger tracking & receipts • ${pagination.totalRecords} Issued`}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -147,28 +154,8 @@ const Fees = () => {
 
       {/* Receipts List */}
       <div className="space-y-2.5">
-        {loading ? (
-          <div className="space-y-2.5">
-            {[1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between animate-pulse"
-              >
-                <div className="space-y-2 flex-1">
-                  <div className="flex items-center gap-2">
-                    <div className="w-24 h-4 bg-slate-200 rounded font-mono" />
-                    <div className="w-14 h-4 bg-slate-200 rounded" />
-                  </div>
-                  <div className="w-36 h-3 bg-slate-200 rounded" />
-                  <div className="w-28 h-2.5 bg-slate-200 rounded" />
-                </div>
-                <div className="space-y-1.5 flex flex-col items-end">
-                  <div className="w-16 h-5 bg-slate-200 rounded" />
-                  <div className="w-14 h-3 bg-slate-200 rounded" />
-                </div>
-              </div>
-            ))}
-          </div>
+        {loading && receipts.length === 0 ? (
+          <InlineLoader label="Loading receipts..." compact />
         ) : receipts.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-xs space-y-2">
             <p>No fee receipts logged yet.</p>

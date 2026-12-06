@@ -34,6 +34,7 @@ import {
   Search,
 } from 'lucide-react';
 import api from '../services/api';
+import { InlineLoader } from '../components/SkeletonLoader';
 
 const getTodayISTClient = () => {
   return new Intl.DateTimeFormat('en-CA', {
@@ -806,12 +807,7 @@ const Attendance = () => {
           {/* Clean Staff & Principal Cards (No P/A/L clutter) */}
           <div className="space-y-2">
             {loadingDaily ? (
-              [1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className="bg-white rounded-2xl border border-slate-200 p-3.5 animate-pulse h-20"
-                />
-              ))
+              <InlineLoader label="Loading daily attendance..." compact />
             ) : !dailyData?.staff || dailyData.staff.length === 0 ? (
               <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-400">
                 No active staff or principal found.

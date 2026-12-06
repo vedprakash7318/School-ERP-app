@@ -4,6 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import MonthlyAttendanceCalendar from '../components/MonthlyAttendanceCalendar';
 import api from '../services/api';
+import { InlineLoader } from '../components/SkeletonLoader';
+import { getCached, setCached } from '../utils/fastCache';
 import {
   ArrowLeft,
   Edit2,
@@ -56,8 +58,9 @@ const StaffProfile = () => {
     setSearchParams(next, { replace: true });
   };
 
-  const [staff, setStaff] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const cachedStaffProfile = getCached(`staff:${id}`);
+  const [staff, setStaff] = useState(cachedStaffProfile);
+  const [loading, setLoading] = useState(!cachedStaffProfile);
 
   // Password Update Form
   const [pwdForm, setPwdForm] = useState({ newPassword: '', confirmPassword: '' });
@@ -65,11 +68,14 @@ const StaffProfile = () => {
   const [savingPwd, setSavingPwd] = useState(false);
 
   const fetchStaff = useCallback(async () => {
-    setLoading(true);
+    if (!getCached(`staff:${id}`)) {
+      setLoading(true);
+    }
     try {
       const res = await api.get(`/school-admin/staff/${id}`);
       if (res.data.success) {
         setStaff(res.data.data);
+        setCached(`staff:${id}`, res.data.data);
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to load staff profile');
@@ -113,14 +119,8 @@ const StaffProfile = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="p-4 space-y-3 pb-28 animate-pulse">
-        <div className="h-28 bg-slate-200 rounded-3xl" />
-        <div className="h-10 bg-slate-200 rounded-2xl" />
-        <div className="h-44 bg-slate-200 rounded-3xl" />
-      </div>
-    );
+  if (loading && !staff) {
+    return <InlineLoader label="Loading staff profile..." />;
   }
 
   if (!staff) {

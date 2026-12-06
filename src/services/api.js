@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { clearFastCache } from '../utils/fastCache';
 
 const resolveApiBaseUrl = () => {
   const apiBase = (import.meta.env.VITE_API_BASE_URL || '').trim();
@@ -27,6 +28,7 @@ const resolveApiBaseUrl = () => {
 
 const api = axios.create({
   baseURL: resolveApiBaseUrl(),
+  timeout: 15000,
 });
 
 api.interceptors.request.use((config) => {
@@ -41,6 +43,7 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
+      clearFastCache();
       localStorage.removeItem('school_admin_token');
       localStorage.removeItem('school_admin_user');
       if (window.location.pathname !== '/login') {

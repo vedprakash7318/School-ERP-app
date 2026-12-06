@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
+import { InlineLoader } from '../components/SkeletonLoader';
+import { getCached, setCached } from '../utils/fastCache';
 import {
   Calendar,
   Plus,
@@ -22,19 +24,23 @@ const Sessions = () => {
   const isExpired = sub
     ? sub.status === 'EXPIRED' || sub.isExpired === true || !isDateValid
     : authExpired;
-  const [sessions, setSessions] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cachedSessions = getCached('sessions');
+  const [sessions, setSessions] = useState(cachedSessions || []);
+  const [loading, setLoading] = useState(!cachedSessions);
 
   useEffect(() => {
     fetchSessions();
   }, []);
 
   const fetchSessions = async () => {
-    setLoading(true);
+    if (!getCached('sessions')) {
+      setLoading(true);
+    }
     try {
       const res = await api.get('/school-admin/sessions');
       if (res.data.success) {
         setSessions(res.data.data);
+        setCached('sessions', res.data.data);
       }
     } catch (err) {
       console.error(err);
@@ -112,27 +118,8 @@ const Sessions = () => {
 
       {/* Sessions List */}
       <div className="space-y-3">
-        {loading ? (
-          <div className="space-y-3">
-            {[1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 animate-pulse"
-              >
-                <div className="flex items-start justify-between">
-                  <div className="space-y-1.5 flex-1">
-                    <div className="w-36 h-4 bg-slate-200 rounded" />
-                    <div className="w-48 h-2.5 bg-slate-200 rounded" />
-                  </div>
-                  <div className="w-16 h-5 bg-slate-200 rounded-full" />
-                </div>
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                  <div className="w-24 h-3 bg-slate-200 rounded" />
-                  <div className="w-16 h-6 bg-slate-200 rounded-lg" />
-                </div>
-              </div>
-            ))}
-          </div>
+        {loading && sessions.length === 0 ? (
+          <InlineLoader label="Loading academic sessions..." compact />
         ) : sessions.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-xs space-y-2">
             <p>No academic sessions found.</p>

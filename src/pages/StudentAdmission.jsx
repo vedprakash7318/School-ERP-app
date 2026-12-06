@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { FormSkeleton } from '../components/SkeletonLoader';
+import { InlineLoader } from '../components/SkeletonLoader';
 import api from '../services/api';
 import {
   ArrowLeft,
@@ -310,7 +310,7 @@ const StudentAdmission = () => {
   };
 
   if (loading) {
-    return <FormSkeleton fields={4} />;
+    return <InlineLoader label="Loading admission form..." />;
   }
 
   // =========================================================================

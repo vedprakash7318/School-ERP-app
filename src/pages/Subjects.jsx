@@ -160,11 +160,9 @@ const Subjects = () => {
               <h2 className="text-base font-extrabold text-slate-900">Subjects</h2>
               <p className="text-[11px] text-slate-500">
                 Total Courses:{' '}
-                {loading && subjects.length === 0 ? (
-                  <span className="inline-block w-8 h-3 bg-slate-200 rounded animate-pulse align-middle" />
-                ) : (
-                  <span className="font-bold text-slate-700">{subjectPagination.totalRecords}</span>
-                )}
+                <span className="font-bold text-slate-700">
+                  {loading && subjects.length === 0 ? '...' : subjectPagination.totalRecords}
+                </span>
               </p>
             </div>
             {isExpired ? (

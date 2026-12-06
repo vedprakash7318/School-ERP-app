@@ -12,7 +12,7 @@ const MobileAppShell = ({ children }) => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-start sm:p-4 select-none w-full min-w-0 overflow-x-hidden">
+    <div className="h-screen supports-[height:100dvh]:h-[100dvh] bg-slate-950 flex flex-col items-center justify-center sm:p-4 select-none w-full min-w-0 overflow-hidden">
       {/* Device frame switcher bar visible on large screens */}
       <div className="hidden lg:flex items-center justify-between w-full max-w-4xl mb-3 px-4 py-2 bg-slate-900 border border-slate-800 rounded-2xl text-slate-400 text-xs shadow-lg flex-shrink-0">
         <div className="flex items-center gap-2">
@@ -63,7 +63,7 @@ const MobileAppShell = ({ children }) => {
       {/* Main Mobile/Tablet Device Container */}
       <div
         style={widthStyles[deviceMode]}
-        className="bg-slate-50 min-h-screen sm:min-h-[840px] sm:h-[90vh] sm:rounded-[40px] sm:shadow-2xl sm:shadow-emerald-950/60 sm:border-[10px] sm:border-slate-800 flex flex-col relative overflow-hidden transition-all duration-300 mx-auto"
+        className="bg-slate-50 h-full sm:flex-1 sm:min-h-0 sm:max-h-[880px] sm:rounded-[40px] sm:shadow-2xl sm:shadow-emerald-950/60 sm:border-[10px] sm:border-slate-800 flex flex-col relative overflow-hidden transition-all duration-300 mx-auto"
       >
         {/* Subtle camera / speaker notch bar for phone preview */}
         <div className="hidden sm:flex justify-center pt-2 pb-1 bg-white border-b border-slate-100 flex-shrink-0">

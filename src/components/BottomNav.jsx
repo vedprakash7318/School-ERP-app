@@ -238,7 +238,7 @@ const BottomNav = () => {
       )}
 
       {/* Main 5-Column Bottom Navigation Bar (4 Tabs + 1 Center Action Button) */}
-      <nav className="w-full bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-2 py-1 flex items-center justify-around z-50 shadow-lg shadow-slate-900/10 flex-shrink-0 relative">
+      <nav className="w-full bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-2 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] flex items-center justify-around z-50 shadow-lg shadow-slate-900/10 flex-shrink-0 relative">
         {/* Left Tabs (Home, Students) */}
         {leftTabs.map((tab) => {
           const Icon = tab.icon;

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../services/api';
 import Pagination from '../components/Pagination';
+import { InlineLoader } from '../components/SkeletonLoader';
+import { getCached, setCached } from '../utils/fastCache';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
@@ -40,11 +42,14 @@ const Staff = () => {
     setSearchParams(next, { replace: true });
   };
 
-  const [staff, setStaff] = useState([]);
+  const cachedStaff = activeTab === 'approved' ? getCached('staff:p1') : null;
+  const [staff, setStaff] = useState(cachedStaff?.data || []);
   const [applications, setApplications] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, limit: 10, totalPages: 1, totalRecords: 0 });
+  const [pagination, setPagination] = useState(
+    cachedStaff?.pagination || { page: 1, limit: 10, totalPages: 1, totalRecords: 0 }
+  );
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedStaff);
   const isFirstRender = useRef(true);
 
   useEffect(() => {
@@ -64,7 +69,10 @@ const Staff = () => {
   }, [activeTab, search, pagination.page]);
 
   const fetchStaff = async (page = 1, searchQuery = '') => {
-    setLoading(true);
+    const cacheKey = page === 1 && !searchQuery ? 'staff:p1' : null;
+    if (!cacheKey || !getCached(cacheKey)) {
+      setLoading(true);
+    }
     try {
       const res = await api.get('/school-admin/staff', {
         params: { page, limit: 10, search: searchQuery },
@@ -72,6 +80,7 @@ const Staff = () => {
       if (res.data.success) {
         setStaff(res.data.data);
         setPagination(res.data.pagination);
+        if (cacheKey) setCached(cacheKey, { data: res.data.data, pagination: res.data.pagination });
       }
     } catch (err) {
       console.error(err);
@@ -156,11 +165,9 @@ const Staff = () => {
             {activeTab === 'approved' ? (
               <>
                 Total Staff:{' '}
-                {loading && staff.length === 0 ? (
-                  <span className="inline-block w-8 h-3 bg-slate-200 rounded animate-pulse align-middle" />
-                ) : (
-                  <span className="font-bold text-slate-700">{pagination.totalRecords}</span>
-                )}
+                <span className="font-bold text-slate-700">
+                  {loading && staff.length === 0 ? '...' : pagination.totalRecords}
+                </span>
               </>
             ) : (
               `Pending Review: ${applications.length}`
@@ -208,33 +215,8 @@ const Staff = () => {
       {/* TAB 1: Approved Staff List */}
       {activeTab === 'approved' && (
         <div className="space-y-2.5">
-          {loading ? (
-            <div className="space-y-2.5">
-              {[1, 2, 3, 4].map((i) => (
-                <div
-                  key={i}
-                  className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs space-y-3 animate-pulse"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5 flex-1">
-                      <div className="w-10 h-10 rounded-xl bg-slate-200 flex-shrink-0" />
-                      <div className="space-y-1.5 flex-1">
-                        <div className="w-32 h-4 bg-slate-200 rounded" />
-                        <div className="w-24 h-2.5 bg-slate-200 rounded" />
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <div className="w-8 h-8 rounded-xl bg-slate-200" />
-                      <div className="w-8 h-8 rounded-xl bg-slate-200" />
-                    </div>
-                  </div>
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                    <div className="w-20 h-3 bg-slate-200 rounded" />
-                    <div className="w-24 h-3 bg-slate-200 rounded" />
-                  </div>
-                </div>
-              ))}
-            </div>
+          {loading && staff.length === 0 ? (
+            <InlineLoader label="Loading staff..." compact />
           ) : staff.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-xs space-y-2">
               <p>No staff found.</p>

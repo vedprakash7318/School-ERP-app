@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
+import { InlineLoader } from '../components/SkeletonLoader';
 import {
   ArrowLeft,
   GraduationCap,
@@ -175,12 +176,7 @@ const TeacherClassStudents = () => {
       {/* Students List */}
       <div className="space-y-2.5">
         {loading ? (
-          [1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="bg-white rounded-2xl border border-slate-200 p-3.5 animate-pulse h-20"
-            />
-          ))
+          <InlineLoader label="Loading class students..." compact />
         ) : classes.length === 0 ? (
           <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-2">
             <GraduationCap className="w-10 h-10 text-slate-300 mx-auto" />

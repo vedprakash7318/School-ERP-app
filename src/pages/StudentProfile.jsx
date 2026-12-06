@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { StudentProfileSkeleton } from '../components/SkeletonLoader';
+import { InlineLoader } from '../components/SkeletonLoader';
+import { getCached, setCached } from '../utils/fastCache';
 import api from '../services/api';
 import {
   GraduationCap,
@@ -35,8 +36,9 @@ const StudentProfile = () => {
     : authExpired;
   const { id } = useParams();
   const navigate = useNavigate();
-  const [profile, setProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const cachedProfile = getCached(`student:${id}`);
+  const [profile, setProfile] = useState(cachedProfile);
+  const [loading, setLoading] = useState(!cachedProfile);
   const isTeacherOrStaff = ['STAFF', 'TEACHER'].includes(user?.role);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editForm, setEditForm] = useState({});
@@ -63,6 +65,7 @@ const StudentProfile = () => {
       const res = await api.get(`/school-admin/students/${id}/profile`);
       if (res.data.success) {
         setProfile(res.data.data);
+        setCached(`student:${id}`, res.data.data);
       }
     } catch (err) {
       console.error(err);
@@ -72,8 +75,8 @@ const StudentProfile = () => {
     }
   };
 
-  if (loading) {
-    return <StudentProfileSkeleton />;
+  if (loading && !profile) {
+    return <InlineLoader label="Loading student profile..." />;
   }
 
   if (!profile) return null;

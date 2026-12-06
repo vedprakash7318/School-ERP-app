@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
+import { InlineLoader } from '../components/SkeletonLoader';
+import { getCached, setCached } from '../utils/fastCache';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import {
   User,
@@ -62,9 +64,13 @@ const Profile = () => {
   };
 
   // School details and users list
-  const [loading, setLoading] = useState(true);
-  const [school, setSchool] = useState(null);
-  const [schoolUsers, setSchoolUsers] = useState([]);
+  const cachedSchool = getCached('profile-school');
+  const cachedUsers = getCached('profile-users');
+  const cachedFees = getCached('profile-fees');
+  const cachedStats = getCached('profile-stats');
+  const [loading, setLoading] = useState(!cachedSchool);
+  const [school, setSchool] = useState(cachedSchool);
+  const [schoolUsers, setSchoolUsers] = useState(cachedUsers || []);
 
   const activeSub = school?.subscriptions?.[0] || user?.subscription;
   const isExpired = activeSub
@@ -76,16 +82,18 @@ const Profile = () => {
     : !user?.isSubscriptionActive;
 
   // Fee Structures & Policies state (Accessible directly in Profile)
-  const [feeStructures, setFeeStructures] = useState([]);
-  const [activeSession, setActiveSession] = useState(null);
+  const [feeStructures, setFeeStructures] = useState(cachedFees?.list || []);
+  const [activeSession, setActiveSession] = useState(cachedFees?.activeSession || null);
   const [loadingFeeStructures, setLoadingFeeStructures] = useState(false);
 
   // Student metrics state (Accessible directly in Profile)
-  const [studentStats, setStudentStats] = useState({
-    totalStudents: 0,
-    pendingCount: 0,
-    recentStudents: [],
-  });
+  const [studentStats, setStudentStats] = useState(
+    cachedStats || {
+      totalStudents: 0,
+      pendingCount: 0,
+      recentStudents: [],
+    }
+  );
 
   const [copiedLink, setCopiedLink] = useState(null);
 
@@ -198,51 +206,69 @@ const Profile = () => {
         const res = await api.get('/school-admin/teacher-portal/overview').catch(() => ({ data: { success: false } }));
         if (res.data.success) {
           setTeacherOverview(res.data.data);
+          setCached('teacher-overview', res.data.data);
         }
         return;
       }
 
-      const [settingsRes, usersRes, feeStructRes, dashRes] = await Promise.all([
-        api.get('/school-admin/settings'),
-        api.get('/school-admin/settings/users'),
-        api.get('/school-admin/fee-structures').catch(() => ({ data: { success: false } })),
-        api.get('/school-admin/dashboard').catch(() => ({ data: { success: false } })),
-      ]);
-
-      if (settingsRes.data.success) {
-        const s = settingsRes.data.data;
-        setSchool(s);
-        if (s.subscriptions?.[0]) {
-          updateSubscriptionState(s.subscriptions[0], s.isSubscriptionActive);
+      const settingsPromise = api.get('/school-admin/settings').then((settingsRes) => {
+        if (settingsRes.data.success) {
+          const s = settingsRes.data.data;
+          setSchool(s);
+          setCached('profile-school', s);
+          if (s.subscriptions?.[0]) {
+            updateSubscriptionState(s.subscriptions[0], s.isSubscriptionActive);
+          }
+          setSchoolForm({
+            name: s.name || '',
+            email: s.email || '',
+            phone: s.phone || '',
+            address: s.address || '',
+            city: s.city || '',
+            state: s.state || '',
+            admissionPrefix: s.admissionPrefix || 'DPS',
+            logo: s.logo || '',
+          });
         }
-        setSchoolForm({
-          name: s.name || '',
-          email: s.email || '',
-          phone: s.phone || '',
-          address: s.address || '',
-          city: s.city || '',
-          state: s.state || '',
-          admissionPrefix: s.admissionPrefix || 'DPS',
-          logo: s.logo || '',
-        });
-      }
+      });
 
-      if (usersRes.data.success) {
-        setSchoolUsers(usersRes.data.data);
-      }
+      api.get('/school-admin/settings/users')
+        .then((usersRes) => {
+          if (usersRes.data.success) {
+            setSchoolUsers(usersRes.data.data);
+            setCached('profile-users', usersRes.data.data);
+          }
+        })
+        .catch(() => {});
 
-      if (feeStructRes.data.success) {
-        setFeeStructures(feeStructRes.data.data || []);
-        setActiveSession(feeStructRes.data.activeSession || null);
-      }
+      api.get('/school-admin/fee-structures')
+        .then((feeStructRes) => {
+          if (feeStructRes.data.success) {
+            const list = feeStructRes.data.data || [];
+            const sess = feeStructRes.data.activeSession || null;
+            setFeeStructures(list);
+            setActiveSession(sess);
+            setCached('profile-fees', { list, activeSession: sess });
+          }
+        })
+        .catch(() => {});
 
-      if (dashRes.data.success) {
-        setStudentStats({
-          totalStudents: dashRes.data.data.totalStudents || 0,
-          pendingCount: dashRes.data.data.pendingAdmissions || 0,
-          recentStudents: dashRes.data.data.recentStudents || [],
-        });
-      }
+      api.get('/school-admin/dashboard')
+        .then((dashRes) => {
+          if (dashRes.data.success) {
+            setCached('dashboard', dashRes.data.data);
+            const stats = {
+              totalStudents: dashRes.data.data.totalStudents || 0,
+              pendingCount: dashRes.data.data.pendingAdmissions || 0,
+              recentStudents: dashRes.data.data.recentStudents || [],
+            };
+            setStudentStats(stats);
+            setCached('profile-stats', stats);
+          }
+        })
+        .catch(() => {});
+
+      await settingsPromise;
     } catch (err) {
       console.error('Failed to load profile data', err);
     } finally {
@@ -569,32 +595,8 @@ const Profile = () => {
       )
     : !user?.isSubscriptionActive;
 
-  if (loading) {
-    return (
-      <div className="p-4 space-y-3.5 pb-28 animate-in fade-in duration-200">
-        <div className="bg-white rounded-3xl border border-slate-200 p-4 flex items-center gap-3.5 animate-pulse">
-          <div className="w-14 h-14 rounded-2xl bg-slate-200 flex-shrink-0" />
-          <div className="space-y-2 flex-1">
-            <div className="w-36 h-4 bg-slate-200 rounded" />
-            <div className="w-24 h-2.5 bg-slate-200 rounded" />
-          </div>
-        </div>
-        <div className="bg-white rounded-3xl border border-slate-200 divide-y divide-slate-100 overflow-hidden shadow-xs">
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="p-3.5 flex items-center justify-between animate-pulse">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-slate-200 flex-shrink-0" />
-                <div className="space-y-1.5">
-                  <div className="w-24 h-3 bg-slate-200 rounded" />
-                  <div className="w-36 h-2 bg-slate-200 rounded" />
-                </div>
-              </div>
-              <div className="w-4 h-4 bg-slate-200 rounded" />
-            </div>
-          ))}
-        </div>
-      </div>
-    );
+  if (loading && !school && !teacherOverview) {
+    return <InlineLoader label="Loading profile..." />;
   }
 
   const options = isTeacherOrStaff
