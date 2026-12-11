@@ -297,9 +297,16 @@ const FeeCollection = () => {
                         }`}
                       >
                         <div className="min-w-0">
-                          <span className="text-xs font-extrabold block truncate">
-                            {s.firstName} {s.lastName}
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-extrabold block truncate">
+                              {s.firstName} {s.lastName}
+                            </span>
+                            {s.isPromoted && (
+                              <span className="text-[8px] font-black uppercase bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.2 rounded flex-shrink-0">
+                                Old • Promoted
+                              </span>
+                            )}
+                          </div>
                           <span className="text-[10px] text-slate-500 block truncate">
                             Father: {s.parentName || 'N/A'} • Roll #{s.rollNo || 'N/A'} •{' '}
                             {s.classRoom ? `${s.classRoom.name} - ${s.classRoom.section}` : 'No Class'}
@@ -369,10 +376,32 @@ const FeeCollection = () => {
                     <span>Session Total: <strong className="font-mono text-slate-700">₹{(studentLedger.applicableSessionTotal ?? studentLedger.totalAnnualFee ?? 0).toLocaleString('en-IN')}</strong></span>
                   </div>
                   {studentLedger.isPromoted && (
-                    <div className="text-[10px] px-2.5 py-1 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 font-bold">
-                      {studentLedger.admissionFeeSkipped
-                        ? `Promoted (${studentLedger.promotedFromClass || 'Prev Class'}) • Admission Fee Waived`
-                        : `Promoted (${studentLedger.promotedFromClass || 'Prev Class'}) • Re-Admission Fee Applied`}
+                    <div className="text-[10px] px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 font-bold space-y-0.5">
+                      <div>
+                        {studentLedger.admissionFeeSkipped
+                          ? `Old Student • Promoted (${studentLedger.promotedFromClass || 'Prev Class'}) • Admission Fee Waived`
+                          : `Old Student • Promoted (${studentLedger.promotedFromClass || 'Prev Class'}) • Re-Admission Fee Applied`}
+                      </div>
+                      {Array.isArray(studentLedger.promotionHistory) &&
+                        studentLedger.promotionHistory.length > 0 &&
+                        (() => {
+                          const latest =
+                            studentLedger.promotionHistory[studentLedger.promotionHistory.length - 1];
+                          const pf = latest?.previousFeeSummary;
+                          if (!pf) return null;
+                          return (
+                            <div
+                              className={`text-[9px] font-extrabold ${
+                                pf.isCleared ? 'text-emerald-700' : 'text-amber-700'
+                              }`}
+                            >
+                              {latest.fromClassName || 'Previous Class'} Fee:{' '}
+                              {pf.isCleared
+                                ? `No Due (₹${(pf.totalPaid || 0).toLocaleString('en-IN')} Paid)`
+                                : `₹${(pf.pendingDue || 0).toLocaleString('en-IN')} Pending`}
+                            </div>
+                          );
+                        })()}
                     </div>
                   )}
                 </div>

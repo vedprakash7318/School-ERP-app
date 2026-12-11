@@ -368,10 +368,15 @@ const Students = () => {
 
               {/* Student details strip */}
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-600">
-                <div className="flex items-center gap-1.5 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                   <span className="font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded-md whitespace-nowrap flex-shrink-0">
                     {s.classRoom ? `${s.classRoom.name} - ${s.classRoom.section}` : 'No Class'}
                   </span>
+                  {s.isPromoted && (
+                    <span className="text-[9px] font-extrabold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200 whitespace-nowrap">
+                      Old{s.promotedFromClass ? ` • From ${s.promotedFromClass}` : ' Student'}
+                    </span>
+                  )}
                   {s.admissionNo && (
                     <span className="text-[10px] font-mono font-semibold text-slate-500 truncate">
                       {s.admissionNo}

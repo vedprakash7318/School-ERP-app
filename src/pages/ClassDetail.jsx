@@ -378,9 +378,16 @@ const ClassDetail = () => {
                     {s.rollNo}
                   </div>
                   <div>
-                    <h4 className="text-xs font-extrabold text-slate-900">
-                      {s.firstName} {s.lastName}
-                    </h4>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h4 className="text-xs font-extrabold text-slate-900">
+                        {s.firstName} {s.lastName}
+                      </h4>
+                      {s.isPromoted && (
+                        <span className="text-[8px] font-black uppercase bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.2 rounded">
+                          Old{s.promotedFromClass ? ` • From ${s.promotedFromClass}` : ''}
+                        </span>
+                      )}
+                    </div>
                     <span className="text-[10px] text-slate-500 font-mono">Adm: {s.admissionNo}</span>
                   </div>
                 </div>

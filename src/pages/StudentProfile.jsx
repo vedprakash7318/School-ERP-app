@@ -75,7 +75,7 @@ const StudentProfile = () => {
 
   const fetchProfile = async () => {
     try {
-      const res = await api.get(`/school-admin/students/${id}/profile`);
+      const res = await api.get(`/school-admin/students/${id}/profile?_t=${Date.now()}`);
       if (res.data.success) {
         setProfile(res.data.data);
         setCached(`student:${id}`, res.data.data);
@@ -271,7 +271,7 @@ const StudentProfile = () => {
         )}
 
         <div className="flex-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <h2 className="text-lg font-black text-slate-900 leading-tight">
               {student.firstName} {student.lastName}
             </h2>
@@ -284,12 +284,22 @@ const StudentProfile = () => {
             >
               {student.status}
             </span>
+            {student.isPromoted && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-indigo-50 text-indigo-800 border border-indigo-200">
+                Old / Promoted
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-1">
             <span className="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">
               {student.classRoom?.name} - {student.classRoom?.section}
             </span>
+            {student.isPromoted && student.promotedFromClass && (
+              <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100">
+                From {student.promotedFromClass}
+              </span>
+            )}
             <span>•</span>
             <span className="font-mono font-bold text-emerald-700">Roll: {student.rollNo}</span>
             <span>•</span>
@@ -398,6 +408,70 @@ const StudentProfile = () => {
             </div>
           </div>
 
+          {(student.isPromoted || (profile.promotionHistory && profile.promotionHistory.length > 0)) && (
+            <div className="bg-indigo-50/60 rounded-3xl border border-indigo-200 p-4 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between border-b border-indigo-200/70 pb-2">
+                <h3 className="font-black text-indigo-950 uppercase tracking-wider text-[11px]">
+                  Old Student &amp; Promotion History
+                </h3>
+                <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">
+                  Promoted Student
+                </span>
+              </div>
+
+              {(profile.promotionHistory && profile.promotionHistory.length > 0
+                ? profile.promotionHistory
+                : [
+                    {
+                      fromClassName: student.promotedFromClass || 'Previous Class',
+                      toClassName: `${student.classRoom?.name || ''} - ${student.classRoom?.section || ''}`,
+                      promotedAt: student.promotedAt,
+                      previousFeeSummary: null,
+                    },
+                  ]
+              ).map((step, idx) => {
+                const prevFee = step.previousFeeSummary;
+                return (
+                  <div
+                    key={idx}
+                    className="bg-white rounded-2xl border border-indigo-100 p-3 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-slate-900">
+                        {step.fromClassName || 'Previous Class'} &rarr; {step.toClassName || 'Current Class'}
+                      </span>
+                      {step.promotedAt && (
+                        <span className="text-[10px] font-mono text-slate-500">
+                          {new Date(step.promotedAt).toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </span>
+                      )}
+                    </div>
+                    {prevFee && (
+                      <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">
+                        <span className="text-slate-600 font-semibold">
+                          {step.fromClassName} Fee Status:
+                        </span>
+                        <span
+                          className={`font-black ${
+                            prevFee.isCleared ? 'text-emerald-700' : 'text-amber-700'
+                          }`}
+                        >
+                          {prevFee.isCleared
+                            ? `No Due (₹${(prevFee.totalPaid || 0).toLocaleString('en-IN')} Paid)`
+                            : `₹${(prevFee.pendingDue || 0).toLocaleString('en-IN')} Due (Paid ₹${(prevFee.totalPaid || 0).toLocaleString('en-IN')})`}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {student.previousSchool && (
             <div className="bg-white rounded-3xl border border-slate-200 p-4 space-y-2 text-xs">
               <h3 className="font-black text-slate-800 uppercase tracking-wider text-[11px] border-b border-slate-100 pb-1.5">
@@ -474,6 +548,65 @@ const StudentProfile = () => {
               </div>
             )}
           </div>
+
+          {/* Previous Class Fee Clearance Status (For Promoted / Old Students) */}
+          {fees.isPromoted && (fees.promotionHistory?.length > 0 || fees.promotedFromClass) && (
+            <div className="space-y-2">
+              {(fees.promotionHistory && fees.promotionHistory.length > 0
+                ? fees.promotionHistory
+                : [
+                    {
+                      fromClassName: fees.promotedFromClass || 'Previous Class',
+                      toClassName: `${student.classRoom?.name || ''} - ${student.classRoom?.section || ''}`,
+                      promotedAt: student.promotedAt,
+                      previousFeeSummary: null,
+                    },
+                  ]
+              ).map((step, idx) => {
+                const prevFee = step.previousFeeSummary;
+                const cleared = prevFee ? Boolean(prevFee.isCleared) : true;
+                return (
+                  <div
+                    key={idx}
+                    className={`rounded-2xl border p-3 flex items-center justify-between gap-2 ${
+                      cleared
+                        ? 'bg-emerald-50/90 border-emerald-200 text-emerald-950'
+                        : 'bg-amber-50 border-amber-200 text-amber-950'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <CheckCircle2
+                          className={`w-4 h-4 flex-shrink-0 ${
+                            cleared ? 'text-emerald-600' : 'text-amber-600'
+                          }`}
+                        />
+                        <span className="text-xs font-black truncate">
+                          Old Student • Previous Class ({step.fromClassName || 'Prev'})
+                        </span>
+                      </div>
+                      <p className="text-[10px] font-semibold mt-0.5 opacity-90">
+                        {prevFee
+                          ? cleared
+                            ? `No pending due in ${step.fromClassName} (Total Paid: ₹${(prevFee.totalPaid || 0).toLocaleString('en-IN')})`
+                            : `Pending due from ${step.fromClassName}: ₹${(prevFee.pendingDue || 0).toLocaleString('en-IN')} (Paid: ₹${(prevFee.totalPaid || 0).toLocaleString('en-IN')})`
+                          : `Promoted from ${step.fromClassName} — previous dues settled`}
+                      </p>
+                    </div>
+                    <span
+                      className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full border flex-shrink-0 ${
+                        cleared
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-amber-600 text-white border-amber-600'
+                      }`}
+                    >
+                      {cleared ? 'No Due' : 'Prev Due'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {/* Quick Collect Action (Admin / Permitted only, not Teachers) */}
           {!isTeacherOrStaff && (
@@ -662,9 +795,23 @@ const StudentProfile = () => {
                   key={p.id || p._id}
                   className="p-3 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between text-xs"
                 >
-                  <div>
-                    <span className="font-mono font-bold text-slate-900">{p.receiptNo}</span>
-                    <span className="text-[10px] text-slate-400 block font-mono">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-mono font-bold text-slate-900">{p.receiptNo}</span>
+                      {p.paymentClassName && (
+                        <span
+                          className={`text-[9px] font-black px-1.5 py-0.5 rounded border ${
+                            p.wasPromotedAfterPayment
+                              ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          }`}
+                        >
+                          {p.paymentClassName}
+                          {p.wasPromotedAfterPayment ? ' (Old Class)' : ''}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[10px] text-slate-400 block font-mono mt-0.5">
                       {new Date(p.paymentDate).toLocaleDateString()} • {p.paymentMode}
                     </span>
                   </div>

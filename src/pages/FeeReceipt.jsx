@@ -149,11 +149,39 @@ const FeeReceipt = () => {
             </strong>
           </div>
           <div className="flex justify-between py-1 border-b border-slate-100">
-            <span className="text-slate-500 text-[11px]">Class & Section:</span>
+            <span className="text-slate-500 text-[11px]">Class &amp; Section (At Payment):</span>
             <span className="font-bold text-slate-800">
-              {student?.classRoom ? `${student.classRoom.name} - ${student.classRoom.section}` : 'N/A'}
+              {receipt.paymentClassName ||
+                (receipt.classRoom ? `${receipt.classRoom.name} - ${receipt.classRoom.section}` : null) ||
+                (student?.classRoom ? `${student.classRoom.name} - ${student.classRoom.section}` : 'N/A')}
             </span>
           </div>
+          {(receipt.wasPromotedAfterPayment || student?.isPromoted) && (
+            <div className="flex justify-between py-1 border-b border-slate-100 gap-2">
+              <span className="text-slate-500 text-[11px]">Promotion Status:</span>
+              <span className="font-bold text-indigo-700 text-right">
+                Old / Promoted Student
+                {student?.promotedFromClass ? ` (From ${student.promotedFromClass})` : ''}
+                {receipt.currentClassName ? ` → Now ${receipt.currentClassName}` : ''}
+              </span>
+            </div>
+          )}
+          {receipt.previousClassFeeSummary && (
+            <div className="flex justify-between py-1 border-b border-slate-100 gap-2">
+              <span className="text-slate-500 text-[11px]">
+                {receipt.previousClassFeeSummary.className || student?.promotedFromClass || 'Previous Class'} Fee Status:
+              </span>
+              <span
+                className={`font-extrabold ${
+                  receipt.previousClassFeeSummary.isCleared ? 'text-emerald-700' : 'text-amber-700'
+                }`}
+              >
+                {receipt.previousClassFeeSummary.isCleared
+                  ? `No Due (₹${(receipt.previousClassFeeSummary.totalPaid || 0).toLocaleString('en-IN')} Paid)`
+                  : `₹${(receipt.previousClassFeeSummary.pendingDue || 0).toLocaleString('en-IN')} Pending`}
+              </span>
+            </div>
+          )}
           <div className="flex justify-between py-1 border-b border-slate-100">
             <span className="text-slate-500 text-[11px]">Roll No / Admission No:</span>
             <span className="font-mono font-bold text-slate-800">
