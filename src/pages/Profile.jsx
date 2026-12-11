@@ -446,7 +446,8 @@ const Profile = () => {
     setIsSubmittingSchool(true);
 
     try {
-      const res = await api.put('/school-admin/settings', schoolForm);
+      const { chargeAdmissionFeeOnPromotion: _policyManagedInFeeSetup, ...accountPayload } = schoolForm;
+      const res = await api.put('/school-admin/settings', accountPayload);
       if (res.data.success) {
         const updatedSchool = res.data.data;
         setSchool(updatedSchool);
@@ -1158,44 +1159,6 @@ const Profile = () => {
                     onChange={(e) => setSchoolForm({ ...schoolForm, state: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
-                </div>
-              </div>
-
-              {/* Simple YES / NO Setting for Admission Fee on Re-Admission / Promotion */}
-              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <span className="block text-[11px] font-black text-slate-900">
-                      Charge Admission Fee on Re-Admission / Promotion?
-                    </span>
-                    <span className="block text-[10px] text-slate-500">
-                      Applies when promoting students to the next class (e.g. LKG &rarr; UKG).
-                    </span>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSchoolForm({ ...schoolForm, chargeAdmissionFeeOnPromotion: false })}
-                    className={`py-2 px-3 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all ${
-                      !schoolForm.chargeAdmissionFeeOnPromotion
-                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    <span>NO (Regular Fee Only)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSchoolForm({ ...schoolForm, chargeAdmissionFeeOnPromotion: true })}
-                    className={`py-2 px-3 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all ${
-                      Boolean(schoolForm.chargeAdmissionFeeOnPromotion)
-                        ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    <span>YES (Charge Admission Fee)</span>
-                  </button>
                 </div>
               </div>
 
@@ -2225,10 +2188,10 @@ const Profile = () => {
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <h4 className="text-xs font-black text-slate-900">
-                  Re-Admission / Promotion me Admission Fee Lena Hai?
+                  Charge Admission Fee on Re-Admission / Promotion?
                 </h4>
                 <p className="text-[10px] text-slate-500 mt-0.5 leading-snug">
-                  Set YES to count Admission Fee on promotion, or NO to skip Admission Fee (Regular monthly/term fee from April).
+                  Applies when promoting students to the next class (e.g. LKG &rarr; UKG).
                 </p>
               </div>
               <span
@@ -2253,54 +2216,28 @@ const Profile = () => {
                 type="button"
                 disabled={savingPromotionPolicy || isExpired}
                 onClick={() => handleSetPromotionAdmissionFee(false)}
-                className={`text-left p-2.5 rounded-xl border transition-all disabled:opacity-60 ${
+                className={`py-2.5 px-3 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 ${
                   !school?.chargeAdmissionFeeOnPromotion
-                    ? 'bg-emerald-50/80 border-emerald-500 ring-1 ring-emerald-500/40'
-                    : 'bg-slate-50/70 border-slate-200 hover:bg-slate-100'
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[11px] font-black text-slate-900">NO — Skip Admission</span>
-                  <span
-                    className={`w-4 h-4 rounded-full flex items-center justify-center border ${
-                      !school?.chargeAdmissionFeeOnPromotion
-                        ? 'bg-emerald-600 border-emerald-600 text-white'
-                        : 'bg-white border-slate-300'
-                    }`}
-                  >
-                    {!school?.chargeAdmissionFeeOnPromotion && <Check className="w-2.5 h-2.5" />}
-                  </span>
-                </div>
-                <span className="text-[10px] text-slate-600 block mt-1 leading-snug">
-                  Only regular Tuition &amp; Term fees charged (No Admission Fee)
-                </span>
+                {!school?.chargeAdmissionFeeOnPromotion && <Check className="w-3.5 h-3.5 flex-shrink-0" />}
+                <span>NO (Regular Fee Only)</span>
               </button>
 
               <button
                 type="button"
                 disabled={savingPromotionPolicy || isExpired}
                 onClick={() => handleSetPromotionAdmissionFee(true)}
-                className={`text-left p-2.5 rounded-xl border transition-all disabled:opacity-60 ${
+                className={`py-2.5 px-3 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 ${
                   Boolean(school?.chargeAdmissionFeeOnPromotion)
-                    ? 'bg-amber-50/80 border-amber-500 ring-1 ring-amber-500/40'
-                    : 'bg-slate-50/70 border-slate-200 hover:bg-slate-100'
+                    ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[11px] font-black text-slate-900">YES — Charge Admission</span>
-                  <span
-                    className={`w-4 h-4 rounded-full flex items-center justify-center border ${
-                      Boolean(school?.chargeAdmissionFeeOnPromotion)
-                        ? 'bg-amber-600 border-amber-600 text-white'
-                        : 'bg-white border-slate-300'
-                    }`}
-                  >
-                    {Boolean(school?.chargeAdmissionFeeOnPromotion) && <Check className="w-2.5 h-2.5" />}
-                  </span>
-                </div>
-                <span className="text-[10px] text-slate-600 block mt-1 leading-snug">
-                  Admission Fee WILL also count when promoted
-                </span>
+                {Boolean(school?.chargeAdmissionFeeOnPromotion) && <Check className="w-3.5 h-3.5 flex-shrink-0" />}
+                <span>YES (Charge Admission Fee)</span>
               </button>
             </div>
 
