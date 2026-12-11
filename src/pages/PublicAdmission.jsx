@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
 import { useToast } from '../context/ToastContext';
 import { InlineLoader } from '../components/SkeletonLoader';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import {
   School,
   GraduationCap,
@@ -28,6 +29,7 @@ const PublicAdmission = () => {
   const [error, setError] = useState('');
   const [submittedData, setSubmittedData] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [logoError, setLogoError] = useState(false);
 
   const [form, setForm] = useState({
     firstName: '',
@@ -235,11 +237,12 @@ const PublicAdmission = () => {
         {/* School Header Banner */}
         <div className="bg-gradient-to-r from-emerald-800 via-teal-800 to-slate-900 p-6 text-white text-center relative">
           <div className="flex items-center justify-center gap-3 mb-2">
-            {school.logo ? (
+            {resolveAssetUrl(school.logo) && !logoError ? (
               <img
-                src={school.logo}
-                alt="logo"
-                className="w-12 h-12 rounded-2xl object-cover bg-white p-1 border border-white/20"
+                src={resolveAssetUrl(school.logo)}
+                alt={school.name || 'School Logo'}
+                onError={() => setLogoError(true)}
+                className="w-12 h-12 rounded-2xl object-contain bg-white p-1 border border-white/20"
               />
             ) : (
               <div className="w-12 h-12 rounded-2xl bg-emerald-500/30 flex items-center justify-center">
@@ -545,7 +548,7 @@ const PublicAdmission = () => {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer"
+            className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer"
           >
             <span>{submitting ? 'Submitting Application...' : 'Submit Online Admission Form'}</span>
             {!submitting && <ArrowRight className="w-4 h-4" />}

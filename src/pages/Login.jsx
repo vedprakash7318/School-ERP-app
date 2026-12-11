@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import { School, Mail, Lock, ArrowRight, AlertCircle, Smartphone } from 'lucide-react';
+import { resolveAssetUrl } from '../utils/assetUrl';
 
 const Login = () => {
   const { slug } = useParams();
@@ -10,6 +11,8 @@ const Login = () => {
   const navigate = useNavigate();
 
   const [schoolInfo, setSchoolInfo] = useState(null);
+  const [logoError, setLogoError] = useState(false);
+  const resolvedLogo = resolveAssetUrl(schoolInfo?.logo);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -73,11 +76,12 @@ const Login = () => {
       {/* Brand Header */}
       <div className="text-center my-auto py-6">
         <div className="mx-auto mb-3 flex justify-center">
-          {schoolInfo?.logo ? (
+          {resolvedLogo && !logoError ? (
             <img
-              src={schoolInfo.logo}
-              alt="logo"
-              className="w-16 h-16 rounded-3xl object-cover bg-white p-1 border-2 border-emerald-400 shadow-xl"
+              src={resolvedLogo}
+              alt={schoolInfo?.name || 'School Logo'}
+              onError={() => setLogoError(true)}
+              className="w-16 h-16 rounded-3xl object-contain bg-white p-1 border-2 border-emerald-400 shadow-xl"
             />
           ) : (
             <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white shadow-xl shadow-emerald-500/30">

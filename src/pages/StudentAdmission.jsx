@@ -69,6 +69,7 @@ const StudentAdmission = () => {
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [refreshingAdmNo, setRefreshingAdmNo] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   // Metadata from backend
@@ -177,6 +178,8 @@ const StudentAdmission = () => {
   };
 
   const handleRegenerateAdmissionNo = async () => {
+    if (refreshingAdmNo) return;
+    setRefreshingAdmNo(true);
     try {
       const res = await api.get('/school-admin/students/admission-meta');
       if (res.data.success && res.data.data.nextAdmissionNo) {
@@ -194,6 +197,8 @@ const StudentAdmission = () => {
         ...prev,
         admissionNo: `ADM-${year}-001`,
       }));
+    } finally {
+      setRefreshingAdmNo(false);
     }
   };
 
@@ -456,11 +461,12 @@ const StudentAdmission = () => {
                 </div>
                 <button
                   type="button"
+                  disabled={refreshingAdmNo}
                   onClick={handleRegenerateAdmissionNo}
-                  className="text-[9px] text-emerald-700 hover:text-emerald-900 font-bold flex items-center gap-0.5"
+                  className="text-[9px] text-emerald-700 hover:text-emerald-900 disabled:opacity-50 font-bold flex items-center gap-0.5"
                   title="Refresh sequential count"
                 >
-                  <RefreshCw className="w-2.5 h-2.5" />
+                  <RefreshCw className={`w-2.5 h-2.5 ${refreshingAdmNo ? 'animate-spin' : ''}`} />
                   <span>Auto</span>
                 </button>
               </div>

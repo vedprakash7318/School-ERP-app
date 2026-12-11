@@ -699,22 +699,23 @@ const Attendance = () => {
                             type="button"
                             disabled={markingSelf}
                             onClick={() => handleSelfLeaveOrAbsent('LEAVE')}
-                            className="flex-1 py-1.5 bg-blue-500 hover:bg-blue-600 text-white text-[11px] font-bold rounded-xl"
+                            className="flex-1 py-1.5 bg-blue-500 hover:bg-blue-600 disabled:opacity-50 text-white text-[11px] font-bold rounded-xl"
                           >
-                            Mark Leave
+                            {markingSelf ? 'Saving...' : 'Mark Leave'}
                           </button>
                           <button
                             type="button"
                             disabled={markingSelf}
                             onClick={() => handleSelfLeaveOrAbsent('ABSENT')}
-                            className="flex-1 py-1.5 bg-rose-500 hover:bg-rose-600 text-white text-[11px] font-bold rounded-xl"
+                            className="flex-1 py-1.5 bg-rose-500 hover:bg-rose-600 disabled:opacity-50 text-white text-[11px] font-bold rounded-xl"
                           >
-                            Mark Absent
+                            {markingSelf ? 'Saving...' : 'Mark Absent'}
                           </button>
                           <button
                             type="button"
+                            disabled={markingSelf}
                             onClick={() => setShowLeaveBox(false)}
-                            className="px-2.5 py-1.5 bg-white/10 text-slate-300 text-[11px] font-bold rounded-xl"
+                            className="px-2.5 py-1.5 bg-white/10 disabled:opacity-50 text-slate-300 text-[11px] font-bold rounded-xl"
                           >
                             Cancel
                           </button>

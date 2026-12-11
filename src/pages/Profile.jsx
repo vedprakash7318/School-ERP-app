@@ -4,6 +4,7 @@ import { useToast } from '../context/ToastContext';
 import api from '../services/api';
 import { ProfileSkeleton, CardListSkeleton } from '../components/SkeletonLoader';
 import { getCached, setCached } from '../utils/fastCache';
+import { resolveAssetUrl, prepareLogoDataUrl } from '../utils/assetUrl';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import {
   User,
@@ -44,7 +45,7 @@ import {
 } from 'lucide-react';
 
 const Profile = () => {
-  const { user, logout, updateSubscriptionState } = useAuth();
+  const { user, logout, updateSubscriptionState, updateSchoolInfo } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   const isTeacherOrStaff = ['STAFF', 'TEACHER'].includes(user?.role);
@@ -134,6 +135,8 @@ const Profile = () => {
   });
   const [schoolMsg, setSchoolMsg] = useState({ error: '', success: '' });
   const [isSubmittingSchool, setIsSubmittingSchool] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [logoLoadError, setLogoLoadError] = useState(false);
   const [savingPromotionPolicy, setSavingPromotionPolicy] = useState(false);
   const [promotionPolicySaved, setPromotionPolicySaved] = useState('');
   const [deletingFeeId, setDeletingFeeId] = useState(null);
@@ -205,6 +208,14 @@ const Profile = () => {
     fetchData();
   }, []);
 
+  const resolvedSchoolLogo = resolveAssetUrl(
+    schoolForm.logo || school?.logo || user?.school?.logo || ''
+  );
+
+  useEffect(() => {
+    setLogoLoadError(false);
+  }, [resolvedSchoolLogo]);
+
   const fetchData = async () => {
     try {
       if (isTeacherOrStaff) {
@@ -221,6 +232,7 @@ const Profile = () => {
           const s = settingsRes.data.data;
           setSchool(s);
           setCached('profile-school', s);
+          updateSchoolInfo(s);
           if (s.subscriptions?.[0]) {
             updateSubscriptionState(s.subscriptions[0], s.isSubscriptionActive);
           }
@@ -363,28 +375,43 @@ const Profile = () => {
     }
   };
 
-  // Logo upload with strict fallback
+  // Logo upload with compression & durable Data URL persistence
   const handleLogoUpload = async (e) => {
-    const file = e.target.files[0];
-    if (file) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingLogo(true);
+    setLogoLoadError(false);
+    setSchoolMsg({ error: '', success: '' });
+
+    try {
+      const preparedDataUrl = await prepareLogoDataUrl(file);
+      let finalLogoUrl = preparedDataUrl;
+
       try {
+        const blobRes = await fetch(preparedDataUrl);
+        const compressedBlob = await blobRes.blob();
         const formData = new FormData();
-        formData.append('file', file);
+        formData.append('file', compressedBlob, file.name || 'school-logo.png');
         const res = await api.post('/upload?type=logos', formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
-        if (res.data.success) {
-          setSchoolForm((prev) => ({ ...prev, logo: res.data.data.url }));
-          return;
+        if (res.data?.success && res.data?.data?.url) {
+          finalLogoUrl = res.data.data.url;
         }
       } catch (err) {
-        console.error('Upload failed, falling back to base64', err);
+        console.error('Upload endpoint failed, using prepared Data URL:', err);
       }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setSchoolForm((prev) => ({ ...prev, logo: reader.result }));
-      };
-      reader.readAsDataURL(file);
+
+      setSchoolForm((prev) => ({ ...prev, logo: finalLogoUrl }));
+    } catch (err) {
+      setSchoolMsg({
+        error: err.message || 'Failed to process selected logo image.',
+        success: '',
+      });
+    } finally {
+      setUploadingLogo(false);
+      e.target.value = '';
     }
   };
 
@@ -401,8 +428,12 @@ const Profile = () => {
     try {
       const res = await api.put('/school-admin/settings', schoolForm);
       if (res.data.success) {
-        setSchool(res.data.data);
-        setCached('profile-school', res.data.data);
+        const updatedSchool = res.data.data;
+        setSchool(updatedSchool);
+        setCached('profile-school', updatedSchool);
+        updateSchoolInfo(updatedSchool);
+        setSchoolForm((prev) => ({ ...prev, logo: updatedSchool?.logo ?? prev.logo }));
+        setLogoLoadError(false);
         setSchoolMsg({ success: 'School account & branding saved successfully!', error: '' });
       }
     } catch (err) {
@@ -773,11 +804,12 @@ const Profile = () => {
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3.5 min-w-0">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-12 h-12 min-w-[48px] max-w-[48px] h-[48px] rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white font-black text-lg flex items-center justify-center shadow-xs flex-shrink-0 overflow-hidden">
-            {schoolForm.logo ? (
+            {resolvedSchoolLogo && !logoLoadError ? (
               <img
-                src={schoolForm.logo}
-                alt="Logo"
-                className="w-full h-full object-contain p-1"
+                src={resolvedSchoolLogo}
+                alt={schoolForm.name || school?.name || 'School Logo'}
+                onError={() => setLogoLoadError(true)}
+                className="w-full h-full object-contain bg-white p-1"
               />
             ) : (
               <span>{user?.name?.charAt(0) || 'P'}</span>
@@ -1006,10 +1038,11 @@ const Profile = () => {
               {/* Logo Preview (Strictly 56x56px, never overflows) */}
               <div className="flex items-center gap-3 p-2.5 bg-slate-50 rounded-xl border border-slate-200/80">
                 <div className="w-14 h-14 min-w-[56px] max-w-[56px] h-[56px] rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden flex-shrink-0 p-1">
-                  {schoolForm.logo ? (
+                  {resolvedSchoolLogo && !logoLoadError ? (
                     <img
-                      src={schoolForm.logo}
-                      alt="Logo"
+                      src={resolvedSchoolLogo}
+                      alt={schoolForm.name || 'School Logo'}
+                      onError={() => setLogoLoadError(true)}
                       className="w-full h-full object-contain"
                     />
                   ) : (
@@ -1018,13 +1051,14 @@ const Profile = () => {
                 </div>
                 <div className="flex-1 min-w-0">
                   <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                    Upload School Logo
+                    {uploadingLogo ? 'Uploading School Logo...' : 'Upload School Logo'}
                   </label>
                   <input
                     type="file"
                     accept="image/*"
+                    disabled={uploadingLogo || isExpired}
                     onChange={handleLogoUpload}
-                    className="w-full text-[10px] text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-emerald-600 file:text-white font-bold cursor-pointer"
+                    className="w-full text-[10px] text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-emerald-600 file:text-white font-bold cursor-pointer disabled:opacity-50"
                   />
                 </div>
               </div>
@@ -1147,11 +1181,11 @@ const Profile = () => {
 
               <button
                 type="submit"
-                disabled={isSubmittingSchool || isExpired}
+                disabled={isSubmittingSchool || uploadingLogo || isExpired}
                 className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-extrabold rounded-xl shadow-xs shadow-emerald-600/30 flex items-center justify-center gap-1.5 active:scale-98 transition-transform"
               >
                 <Save className="w-4 h-4" />
-                <span>{isSubmittingSchool ? 'Saving...' : 'Save School Details'}</span>
+                <span>{uploadingLogo ? 'Uploading Logo...' : isSubmittingSchool ? 'Saving...' : 'Save School Details'}</span>
               </button>
             </form>
           </div>
@@ -1408,7 +1442,7 @@ const Profile = () => {
                 <button
                   type="submit"
                   disabled={isSubmittingPrincipal}
-                  className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold rounded-xl text-xs shadow-xs active:scale-98 transition-transform"
+                  className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-extrabold rounded-xl text-xs shadow-xs active:scale-98 transition-transform"
                 >
                   {isSubmittingPrincipal ? 'Appointing...' : 'Appoint Principal'}
                 </button>
@@ -1581,7 +1615,7 @@ const Profile = () => {
                       <button
                         type="submit"
                         disabled={isSubmittingPrincipal}
-                        className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold rounded-xl text-xs shadow-xs active:scale-98 transition-transform"
+                        className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-extrabold rounded-xl text-xs shadow-xs active:scale-98 transition-transform"
                       >
                         {isSubmittingPrincipal ? 'Saving...' : 'Save Changes'}
                       </button>
@@ -1762,7 +1796,7 @@ const Profile = () => {
                 <button
                   type="submit"
                   disabled={isSubmittingPrincipalPwd}
-                  className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold rounded-xl text-xs shadow-xs active:scale-98 transition-transform"
+                  className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-extrabold rounded-xl text-xs shadow-xs active:scale-98 transition-transform"
                 >
                   {isSubmittingPrincipalPwd ? 'Updating Password...' : 'Update Principal Password'}
                 </button>
@@ -2060,7 +2094,7 @@ const Profile = () => {
               <button
                 type="submit"
                 disabled={isSubmittingPwd}
-                className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-extrabold rounded-xl shadow-xs flex items-center justify-center gap-1.5 active:scale-98 transition-transform"
+                className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-extrabold rounded-xl shadow-xs flex items-center justify-center gap-1.5 active:scale-98 transition-transform"
               >
                 <KeyRound className="w-3.5 h-3.5" />
                 <span>{isSubmittingPwd ? 'Updating Password...' : 'Update Password'}</span>
@@ -2265,10 +2299,12 @@ const Profile = () => {
                 Configured Classes ({feeStructures.length})
               </h4>
               <button
+                type="button"
+                disabled={loadingFeeStructures}
                 onClick={fetchFeeStructures}
-                className="text-[10px] font-bold text-teal-700 hover:text-teal-900"
+                className="text-[10px] font-bold text-teal-700 hover:text-teal-900 disabled:opacity-50"
               >
-                Refresh
+                {loadingFeeStructures ? 'Refreshing...' : 'Refresh'}
               </button>
             </div>
 

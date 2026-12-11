@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import api from '../services/api';
 import { InlineLoader } from '../components/SkeletonLoader';
 import { useSmartBack } from '../utils/navigation';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import {
   ArrowLeft,
   Printer,
@@ -19,6 +20,7 @@ const FeeReceipt = () => {
   const goBack = useSmartBack('/fees');
 
   const [receipt, setReceipt] = useState(null);
+  const [logoError, setLogoError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -69,6 +71,7 @@ const FeeReceipt = () => {
 
   const student = receipt.student;
   const school = receipt.school;
+  const resolvedLogo = resolveAssetUrl(school?.logo);
 
   return (
     <div className="px-3.5 pt-2 pb-28 space-y-3.5 max-w-full">
@@ -95,8 +98,17 @@ const FeeReceipt = () => {
       <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-4 text-slate-900 print:shadow-none print:border-none print:p-0">
         {/* School Letterhead Header */}
         <div className="text-center pb-3 border-b-2 border-emerald-600 space-y-1">
-          <div className="w-10 h-10 rounded-2xl bg-emerald-700 text-white mx-auto flex items-center justify-center font-black mb-1">
-            <School className="w-5 h-5" />
+          <div className="w-12 h-12 rounded-2xl bg-emerald-700 text-white mx-auto flex items-center justify-center font-black mb-1 overflow-hidden border border-slate-200">
+            {resolvedLogo && !logoError ? (
+              <img
+                src={resolvedLogo}
+                alt={school?.name || 'School Logo'}
+                onError={() => setLogoError(true)}
+                className="w-full h-full object-contain bg-white p-1"
+              />
+            ) : (
+              <School className="w-5 h-5" />
+            )}
           </div>
           <h1 className="text-base font-black uppercase tracking-tight text-slate-900">
             {school?.name || 'School ERP'}

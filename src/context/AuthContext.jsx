@@ -73,6 +73,26 @@ export const AuthProvider = ({ children }) => {
     });
   }, []);
 
+  const updateSchoolInfo = useCallback((schoolData) => {
+    if (!schoolData) return;
+    setUserState((prev) => {
+      if (!prev) return prev;
+      const updated = {
+        ...prev,
+        school: {
+          ...(prev.school || {}),
+          ...schoolData,
+        },
+      };
+      try {
+        localStorage.setItem('school_admin_user', JSON.stringify(updated));
+      } catch (e) {
+        console.error(e);
+      }
+      return updated;
+    });
+  }, []);
+
   const refreshUser = useCallback(async () => {
     const token = localStorage.getItem('school_admin_token');
     if (!token) return null;
@@ -134,6 +154,7 @@ export const AuthProvider = ({ children }) => {
         user,
         setUser,
         updateSubscriptionState,
+        updateSchoolInfo,
         isExpired,
         login,
         logout,

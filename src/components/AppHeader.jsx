@@ -1,10 +1,18 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { School, ShieldCheck, AlertCircle } from 'lucide-react';
+import { resolveAssetUrl } from '../utils/assetUrl';
 
 const AppHeader = ({ title, showSchoolName = true }) => {
   const { user, isExpired: authExpired } = useAuth();
   const school = user?.school;
+  const [logoError, setLogoError] = useState(false);
+  const resolvedLogo = resolveAssetUrl(school?.logo);
+
+  useEffect(() => {
+    setLogoError(false);
+  }, [resolvedLogo]);
+
   const sub = user?.subscription;
   const isDateValid = sub?.endDate ? new Date(sub.endDate) >= new Date() : false;
   const isExpired = sub
@@ -14,8 +22,17 @@ const AppHeader = ({ title, showSchoolName = true }) => {
   return (
     <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-100 px-3.5 py-2.5 flex items-center justify-between shadow-xs w-full min-w-0 max-w-full flex-shrink-0">
       <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-2">
-        <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white shadow-xs flex-shrink-0">
-          <School className="w-4 h-4" />
+        <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white shadow-xs flex-shrink-0 overflow-hidden">
+          {resolvedLogo && !logoError ? (
+            <img
+              src={resolvedLogo}
+              alt={school?.name || 'School Logo'}
+              onError={() => setLogoError(true)}
+              className="w-full h-full object-contain bg-white p-0.5"
+            />
+          ) : (
+            <School className="w-4 h-4" />
+          )}
         </div>
         <div className="leading-tight min-w-0 flex-1">
           <h1 className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
