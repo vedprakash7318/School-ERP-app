@@ -188,7 +188,7 @@ const ClassForm = () => {
           <div className="grid grid-cols-2 gap-2.5">
             <div>
               <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                Max Student Capacity *
+                Target Student Capacity
               </label>
               <input
                 type="number"
@@ -200,6 +200,9 @@ const ClassForm = () => {
                 placeholder="40"
                 className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 disabled:bg-slate-100 disabled:text-slate-500"
               />
+              <span className="text-[9px] text-slate-400 block mt-0.5">
+                Reference only — admissions stay unlimited above this number.
+              </span>
             </div>
 
             <div>
@@ -230,7 +233,7 @@ const ClassForm = () => {
               <option value="">-- No Class Teacher Assigned --</option>
               {staffList.map((st) => (
                 <option key={st.id || st._id} value={st.id || st._id}>
-                  👨‍🏫 {st.name} ({st.designation})
+                  {st.name}{st.phone ? ` (${st.phone})` : ''}
                 </option>
               ))}
             </select>

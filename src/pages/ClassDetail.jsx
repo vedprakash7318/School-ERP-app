@@ -49,6 +49,11 @@ const ClassDetail = () => {
   const [selectedStudentIds, setSelectedStudentIds] = useState([]);
   const [promotingClass, setPromotingClass] = useState(false);
   const [schoolPolicy, setSchoolPolicy] = useState(false);
+  const [teacherModalOpen, setTeacherModalOpen] = useState(false);
+  const [staffList, setStaffList] = useState([]);
+  const [loadingStaff, setLoadingStaff] = useState(false);
+  const [selectedTeacherId, setSelectedTeacherId] = useState('');
+  const [savingTeacher, setSavingTeacher] = useState(false);
 
   useEffect(() => {
     fetchClassDetails();
@@ -71,7 +76,7 @@ const ClassDetail = () => {
 
       // Fetch enrolled students separately to ensure class renders even if students query fails
       try {
-        const stuRes = await api.get('/school-admin/students', { params: { classId: id, limit: 100 } });
+        const stuRes = await api.get('/school-admin/students', { params: { classId: id, limit: 500 } });
         if (stuRes.data.success) {
           setStudents(stuRes.data.data || []);
         }
@@ -100,6 +105,52 @@ const ClassDetail = () => {
     !isExpired &&
     students.length > 0 &&
     (['SUPER_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL'].includes(user?.role) || isClassTeacher);
+
+  const canManageClassTeacher =
+    !isExpired && ['SUPER_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL'].includes(user?.role);
+
+  const openAssignTeacherModal = async () => {
+    if (!canManageClassTeacher) return;
+    setSelectedTeacherId(
+      classData?.classTeacherId || classData?.classTeacher?._id || classData?.classTeacher?.id || ''
+    );
+    setTeacherModalOpen(true);
+    setLoadingStaff(true);
+    try {
+      const res = await api.get('/school-admin/staff', { params: { limit: 200 } });
+      if (res.data.success) {
+        setStaffList((res.data.data || []).filter((st) => st.status !== 'INACTIVE'));
+      }
+    } catch (err) {
+      toast.error('Failed to load staff list');
+    } finally {
+      setLoadingStaff(false);
+    }
+  };
+
+  const handleSaveClassTeacher = async (e) => {
+    e.preventDefault();
+    if (savingTeacher) return;
+    setSavingTeacher(true);
+    try {
+      const res = await api.put(`/school-admin/classes/${id}`, {
+        classTeacherId: selectedTeacherId || '',
+      });
+      if (res.data.success) {
+        setClassData(res.data.data);
+        toast.success(
+          res.data.data?.classTeacher?.name
+            ? `Class Teacher assigned: ${res.data.data.classTeacher.name}`
+            : 'Class Teacher removed'
+        );
+        setTeacherModalOpen(false);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update class teacher');
+    } finally {
+      setSavingTeacher(false);
+    }
+  };
 
   const openBulkPromoteModal = async () => {
     if (!canPromoteClass) return;
@@ -238,16 +289,30 @@ const ClassDetail = () => {
         </div>
 
         {/* Teacher Card */}
-        <div className="p-2.5 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2">
-            <GraduationCap className="w-4 h-4 text-indigo-300" />
-            <span>Class Teacher:</span>
-            <strong className="text-white">
-              {classData.classTeacher?.name || 'Not Appointed'}
-            </strong>
+        <div className="p-2.5 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <GraduationCap className="w-4 h-4 text-indigo-300 flex-shrink-0" />
+            <div className="min-w-0">
+              <span className="text-indigo-200">Class Teacher: </span>
+              <strong className="text-white">
+                {classData.classTeacher?.name || 'Not Appointed'}
+              </strong>
+              {classData.classTeacher?.phone && (
+                <span className="text-[10px] font-mono text-indigo-200 block">
+                  {classData.classTeacher.phone}
+                </span>
+              )}
+            </div>
           </div>
-          {classData.classTeacher?.phone && (
-            <span className="text-[11px] font-mono text-indigo-200">{classData.classTeacher.phone}</span>
+          {canManageClassTeacher && (
+            <button
+              type="button"
+              disabled={savingTeacher}
+              onClick={openAssignTeacherModal}
+              className="px-2.5 py-1 bg-white/20 hover:bg-white/30 disabled:opacity-50 text-white font-extrabold text-[11px] rounded-xl border border-white/25 flex-shrink-0 active:scale-95 transition-all"
+            >
+              {classData.classTeacher ? 'Change' : '+ Assign'}
+            </button>
           )}
         </div>
       </div>
@@ -293,8 +358,11 @@ const ClassDetail = () => {
                 <strong className="text-xs font-bold text-slate-800">{classData.roomNumber || 'N/A'}</strong>
               </div>
               <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-                <span className="text-[10px] text-slate-400 block font-medium">Intake Capacity</span>
-                <strong className="text-xs font-bold text-emerald-700">{classData.capacity} Students</strong>
+                <span className="text-[10px] text-slate-400 block font-medium">Target Intake</span>
+                <strong className="text-xs font-bold text-emerald-700 block">
+                  {classData.capacity} Students
+                </strong>
+                <span className="text-[9px] text-slate-400 font-semibold">Unlimited admissions allowed</span>
               </div>
             </div>
           </div>
@@ -455,6 +523,77 @@ const ClassDetail = () => {
           >
             Configure Fee Structure for {classData.name}
           </Link>
+        </div>
+      )}
+
+      {/* Assign / Change Class Teacher Modal */}
+      {teacherModalOpen && (
+        <div className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+          <form
+            onSubmit={handleSaveClassTeacher}
+            className="w-full max-w-[400px] bg-white rounded-3xl p-4 shadow-2xl border border-slate-200 space-y-3 text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div>
+                <h3 className="text-sm font-black text-slate-900">
+                  Assign Class Teacher
+                </h3>
+                <p className="text-[10px] text-slate-500">
+                  {classData.name} - Section {classData.section}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={savingTeacher}
+                onClick={() => setTeacherModalOpen(false)}
+                className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600 disabled:opacity-50"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                Select Teacher / Staff
+              </label>
+              {loadingStaff ? (
+                <div className="py-3 text-center text-[11px] text-slate-400 font-semibold">
+                  Loading staff members...
+                </div>
+              ) : (
+                <select
+                  value={selectedTeacherId}
+                  onChange={(e) => setSelectedTeacherId(e.target.value)}
+                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                >
+                  <option value="">-- No Class Teacher Assigned --</option>
+                  {staffList.map((st) => (
+                    <option key={st.id || st._id} value={st.id || st._id}>
+                      {st.name} {st.phone ? `(${st.phone})` : ''}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                disabled={savingTeacher}
+                onClick={() => setTeacherModalOpen(false)}
+                className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-slate-700 font-bold rounded-xl"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingTeacher || loadingStaff}
+                className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-black rounded-xl shadow-sm"
+              >
+                {savingTeacher ? 'Saving...' : 'Save Class Teacher'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
