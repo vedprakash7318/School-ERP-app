@@ -171,7 +171,6 @@ const StudentProfile = () => {
         targetClassId: otherClass ? otherClass.id || otherClass._id : '',
         targetSessionId: activeSess ? activeSess.id || activeSess._id : '',
         rollNo: '',
-        admissionFeeMode: 'DEFAULT',
       });
     } catch (err) {
       toast.error('Failed to load classes for promotion');
@@ -186,15 +185,10 @@ const StudentProfile = () => {
     }
     setPromoting(true);
     try {
-      const feePolicyValue =
-        promoForm.admissionFeeMode === 'DEFAULT'
-          ? null
-          : promoForm.admissionFeeMode === 'CHARGE';
       const res = await api.post(`/school-admin/students/${student._id || student.id}/promote`, {
         targetClassId: promoForm.targetClassId,
         targetSessionId: promoForm.targetSessionId || undefined,
         rollNo: promoForm.rollNo.trim() || undefined,
-        chargeAdmissionFeeOnPromotion: feePolicyValue,
       });
       if (res.data.success) {
         toast.success(res.data.message);
@@ -222,25 +216,25 @@ const StudentProfile = () => {
         </button>
 
         <div className="flex items-center gap-1.5">
+          {!isExpired && (['SUPER_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL'].includes(user?.role) || profile.isClassTeacher) && (
+            <button
+              type="button"
+              onClick={openPromoteModal}
+              disabled={promoting}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-50 text-indigo-800 border border-indigo-200 font-bold text-xs rounded-xl"
+            >
+              <ArrowUpRight className="w-3.5 h-3.5" />
+              <span>Promote</span>
+            </button>
+          )}
           {!isExpired && !isTeacherOrStaff && (
-            <>
-              <button
-                type="button"
-                onClick={openPromoteModal}
-                disabled={promoting}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-50 text-indigo-800 border border-indigo-200 font-bold text-xs rounded-xl"
-              >
-                <ArrowUpRight className="w-3.5 h-3.5" />
-                <span>Promote</span>
-              </button>
-              <Link
-                to={`/students/${student._id || student.id}/edit`}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs rounded-xl"
-              >
-                <Edit2 className="w-3.5 h-3.5" />
-                <span>Edit</span>
-              </Link>
-            </>
+            <Link
+              to={`/students/${student._id || student.id}/edit`}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs rounded-xl"
+            >
+              <Edit2 className="w-3.5 h-3.5" />
+              <span>Edit</span>
+            </Link>
           )}
           {!isExpired && isTeacherOrStaff && profile.isClassTeacher && (
             <button
@@ -949,23 +943,21 @@ const StudentProfile = () => {
               </div>
             </div>
 
-            <div>
-              <label className="block text-[10px] font-bold text-slate-600 mb-1">
-                Admission Fee Policy on Promotion
-              </label>
-              <select
-                value={promoForm.admissionFeeMode}
-                onChange={(e) => setPromoForm({ ...promoForm, admissionFeeMode: e.target.value })}
-                className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800"
-              >
-                <option value="DEFAULT">
-                  Follow School Policy ({profile.school?.chargeAdmissionFeeOnPromotion ? 'Charge Admission Fee' : 'Skip Admission Fee'})
-                </option>
-                <option value="WAIVE">Only Regular Fees (Skip Admission Fee)</option>
-                <option value="CHARGE">Include Re-Admission / Admission Fee</option>
-              </select>
-              <p className="text-[10px] text-slate-500 mt-1">
-                Change your school-wide default anytime inside Profile &rarr; Fee Setup.
+            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-[11px]">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-600">Re-Admission Admission Fee:</span>
+                <span
+                  className={`font-black px-2 py-0.5 rounded-md border text-[10px] ${
+                    profile.school?.chargeAdmissionFeeOnPromotion
+                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                      : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  }`}
+                >
+                  {profile.school?.chargeAdmissionFeeOnPromotion ? 'YES (Included)' : 'NO (Regular Fee Only)'}
+                </span>
+              </div>
+              <p className="text-[10px] text-slate-500">
+                Monthly fees apply for the full session starting April (set YES/NO in Settings).
               </p>
             </div>
 

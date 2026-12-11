@@ -7,6 +7,7 @@ import { InlineLoader } from '../components/SkeletonLoader';
 import { useSmartBack } from '../utils/navigation';
 import {
   ArrowLeft,
+  ArrowUpRight,
   GraduationCap,
   Search,
   Edit2,
@@ -133,34 +134,46 @@ const TeacherClassStudents = () => {
 
       {/* Class Filter Pills */}
       {classes.length > 0 && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-          {classes.length > 1 && (
-            <button
-              type="button"
-              onClick={() => setSelectedClassId('')}
-              className={`px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap border ${
-                selectedClassId === ''
-                  ? 'bg-emerald-700 text-white border-emerald-700'
-                  : 'bg-white text-slate-600 border-slate-200'
-              }`}
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+            {classes.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setSelectedClassId('')}
+                className={`px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap border ${
+                  selectedClassId === ''
+                    ? 'bg-emerald-700 text-white border-emerald-700'
+                    : 'bg-white text-slate-600 border-slate-200'
+                }`}
+              >
+                All Assigned Classes
+              </button>
+            )}
+            {classes.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setSelectedClassId(c.id)}
+                className={`px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap border ${
+                  selectedClassId === c.id || (classes.length === 1 && selectedClassId === '')
+                    ? 'bg-emerald-700 text-white border-emerald-700'
+                    : 'bg-white text-slate-600 border-slate-200'
+                }`}
+              >
+                {c.name} - {c.section}
+              </button>
+            ))}
+          </div>
+
+          {!isExpired && (selectedClassId || classes.length === 1) && students.length > 0 && (
+            <Link
+              to={`/classes/${selectedClassId || classes[0].id}`}
+              className="w-full py-2 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded-xl text-xs font-extrabold flex items-center justify-between"
             >
-              All Assigned Classes
-            </button>
+              <span>Promote Whole Class Students ({students.length})</span>
+              <ArrowUpRight className="w-4 h-4" />
+            </Link>
           )}
-          {classes.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => setSelectedClassId(c.id)}
-              className={`px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap border ${
-                selectedClassId === c.id || (classes.length === 1 && selectedClassId === '')
-                  ? 'bg-emerald-700 text-white border-emerald-700'
-                  : 'bg-white text-slate-600 border-slate-200'
-              }`}
-            >
-              {c.name} - {c.section}
-            </button>
-          ))}
         </div>
       )}
 

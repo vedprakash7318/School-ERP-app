@@ -130,6 +130,7 @@ const Profile = () => {
     state: '',
     admissionPrefix: 'DPS',
     logo: '',
+    chargeAdmissionFeeOnPromotion: false,
   });
   const [schoolMsg, setSchoolMsg] = useState({ error: '', success: '' });
   const [isSubmittingSchool, setIsSubmittingSchool] = useState(false);
@@ -232,6 +233,7 @@ const Profile = () => {
             state: s.state || '',
             admissionPrefix: s.admissionPrefix || 'DPS',
             logo: s.logo || '',
+            chargeAdmissionFeeOnPromotion: Boolean(s.chargeAdmissionFeeOnPromotion),
           });
         }
       });
@@ -335,10 +337,11 @@ const Profile = () => {
           chargeAdmissionFeeOnPromotion: targetValue,
         };
         setSchool(updatedSchool);
+        setSchoolForm((prev) => ({ ...prev, chargeAdmissionFeeOnPromotion: targetValue }));
         setCached('profile-school', updatedSchool);
         const msg = targetValue
-          ? 'Saved: Re-Admission / Admission Fee WILL be charged on promotion.'
-          : 'Saved: Admission Fee will be SKIPPED on promotion (Regular fees only).';
+          ? 'Saved: YES — Admission Fee WILL be charged on Re-Admission / Promotion.'
+          : 'Saved: NO — Admission Fee skipped on Re-Admission / Promotion (Regular fees only).';
         setPromotionPolicySaved(msg);
         toast.success(msg);
       }
@@ -1101,6 +1104,44 @@ const Profile = () => {
                     onChange={(e) => setSchoolForm({ ...schoolForm, state: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
+                </div>
+              </div>
+
+              {/* Simple YES / NO Setting for Admission Fee on Re-Admission / Promotion */}
+              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="block text-[11px] font-black text-slate-900">
+                      Charge Admission Fee on Re-Admission / Promotion?
+                    </span>
+                    <span className="block text-[10px] text-slate-500">
+                      Applies when promoting students to the next class (e.g. LKG &rarr; UKG).
+                    </span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSchoolForm({ ...schoolForm, chargeAdmissionFeeOnPromotion: false })}
+                    className={`py-2 px-3 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all ${
+                      !schoolForm.chargeAdmissionFeeOnPromotion
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span>NO (Regular Fee Only)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSchoolForm({ ...schoolForm, chargeAdmissionFeeOnPromotion: true })}
+                    className={`py-2 px-3 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all ${
+                      Boolean(schoolForm.chargeAdmissionFeeOnPromotion)
+                        ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span>YES (Charge Admission Fee)</span>
+                  </button>
                 </div>
               </div>
 
@@ -2125,15 +2166,15 @@ const Profile = () => {
             </Link>
           </div>
 
-          {/* Promotion Admission Fee Policy Selector */}
+          {/* Promotion Admission Fee YES / NO Setting */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 space-y-2.5">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <h4 className="text-xs font-black text-slate-900">
-                  Class Promotion Fee Rule
+                  Re-Admission / Promotion me Admission Fee Lena Hai?
                 </h4>
                 <p className="text-[10px] text-slate-500 mt-0.5 leading-snug">
-                  Choose whether promoted students (e.g. LKG &rarr; UKG) pay Admission Fee again:
+                  Set YES to count Admission Fee on promotion, or NO to skip Admission Fee (Regular monthly/term fee from April).
                 </p>
               </div>
               <span
@@ -2148,8 +2189,8 @@ const Profile = () => {
                 {savingPromotionPolicy
                   ? 'Saving...'
                   : school?.chargeAdmissionFeeOnPromotion
-                  ? 'Active: Charge Admission'
-                  : 'Active: Skip Admission'}
+                  ? 'Current: YES'
+                  : 'Current: NO'}
               </span>
             </div>
 
@@ -2165,7 +2206,7 @@ const Profile = () => {
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-[11px] font-black text-slate-900">Regular Fee Only</span>
+                  <span className="text-[11px] font-black text-slate-900">NO — Skip Admission</span>
                   <span
                     className={`w-4 h-4 rounded-full flex items-center justify-center border ${
                       !school?.chargeAdmissionFeeOnPromotion
@@ -2177,7 +2218,7 @@ const Profile = () => {
                   </span>
                 </div>
                 <span className="text-[10px] text-slate-600 block mt-1 leading-snug">
-                  Admission fee waived on promotion (Tuition, Exam &amp; Lab only)
+                  Only regular Tuition &amp; Term fees charged (No Admission Fee)
                 </span>
               </button>
 
@@ -2192,7 +2233,7 @@ const Profile = () => {
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-[11px] font-black text-slate-900">Include Admission</span>
+                  <span className="text-[11px] font-black text-slate-900">YES — Charge Admission</span>
                   <span
                     className={`w-4 h-4 rounded-full flex items-center justify-center border ${
                       Boolean(school?.chargeAdmissionFeeOnPromotion)
@@ -2204,7 +2245,7 @@ const Profile = () => {
                   </span>
                 </div>
                 <span className="text-[10px] text-slate-600 block mt-1 leading-snug">
-                  Charge Admission / Re-Admission fee again on promotion
+                  Admission Fee WILL also count when promoted
                 </span>
               </button>
             </div>

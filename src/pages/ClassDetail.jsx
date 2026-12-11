@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
   ArrowLeft,
+  ArrowUpRight,
   Layers,
   GraduationCap,
   Users2,
@@ -18,6 +19,9 @@ import {
   Clock,
   DoorOpen,
   Lock,
+  X,
+  CheckSquare,
+  Square,
 } from 'lucide-react';
 
 const ClassDetail = () => {
@@ -37,6 +41,14 @@ const ClassDetail = () => {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [activeTab, setActiveTab] = useState('overview'); // 'overview', 'subjects', 'students', 'fee'
+  const [promoteModalOpen, setPromoteModalOpen] = useState(false);
+  const [allClasses, setAllClasses] = useState([]);
+  const [allSessions, setAllSessions] = useState([]);
+  const [targetClassId, setTargetClassId] = useState('');
+  const [targetSessionId, setTargetSessionId] = useState('');
+  const [selectedStudentIds, setSelectedStudentIds] = useState([]);
+  const [promotingClass, setPromotingClass] = useState(false);
+  const [schoolPolicy, setSchoolPolicy] = useState(false);
 
   useEffect(() => {
     fetchClassDetails();
@@ -71,6 +83,82 @@ const ClassDetail = () => {
       setErrorMsg(err.response?.data?.message || 'Failed to load class details.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const isClassTeacher = (() => {
+    const ct = classData?.classTeacher;
+    if (!ct || !user) return false;
+    const ctEmail = (ct.email || '').toLowerCase().trim();
+    const ctPhone = (ct.phone || '').trim();
+    const uEmail = (user.email || '').toLowerCase().trim();
+    const uPhone = (user.phone || '').trim();
+    return Boolean((ctEmail && uEmail && ctEmail === uEmail) || (ctPhone && uPhone && ctPhone === uPhone));
+  })();
+
+  const canPromoteClass =
+    !isExpired &&
+    students.length > 0 &&
+    (['SUPER_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL'].includes(user?.role) || isClassTeacher);
+
+  const openBulkPromoteModal = async () => {
+    if (!canPromoteClass) return;
+    setSelectedStudentIds(students.map((s) => s.id || s._id));
+    setPromoteModalOpen(true);
+    try {
+      const [clsRes, sessRes, settingsRes] = await Promise.all([
+        api.get('/school-admin/classes', { params: { limit: 100 } }),
+        api.get('/school-admin/sessions'),
+        api.get('/school-admin/settings').catch(() => ({ data: { success: false } })),
+      ]);
+      const clsList = clsRes.data.success ? clsRes.data.data || [] : [];
+      const sessList = sessRes.data.success ? sessRes.data.data || [] : [];
+      setAllClasses(clsList);
+      setAllSessions(sessList);
+      if (settingsRes.data?.success) {
+        setSchoolPolicy(Boolean(settingsRes.data.data?.chargeAdmissionFeeOnPromotion));
+      }
+      const nextCls = clsList.find((c) => (c.id || c._id) !== id);
+      const activeSess = sessList.find((s) => s.isActive) || sessList[0];
+      setTargetClassId(nextCls ? nextCls.id || nextCls._id : '');
+      setTargetSessionId(activeSess ? activeSess.id || activeSess._id : '');
+    } catch (err) {
+      toast.error('Failed to load classes for bulk promotion');
+    }
+  };
+
+  const toggleStudentSelection = (sid) => {
+    setSelectedStudentIds((prev) =>
+      prev.includes(sid) ? prev.filter((item) => item !== sid) : [...prev, sid]
+    );
+  };
+
+  const handleBulkPromote = async (e) => {
+    e.preventDefault();
+    if (!targetClassId) {
+      toast.error('Please select the target class.');
+      return;
+    }
+    if (selectedStudentIds.length === 0) {
+      toast.error('Please select at least one student to promote.');
+      return;
+    }
+    setPromotingClass(true);
+    try {
+      const res = await api.post(`/school-admin/classes/${id}/promote-students`, {
+        targetClassId,
+        targetSessionId: targetSessionId || undefined,
+        studentIds: selectedStudentIds,
+      });
+      if (res.data.success) {
+        toast.success(res.data.message);
+        setPromoteModalOpen(false);
+        await fetchClassDetails();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Class promotion failed');
+    } finally {
+      setPromotingClass(false);
     }
   };
 
@@ -228,12 +316,45 @@ const ClassDetail = () => {
               <span>+ Assign Subject</span>
             </Link>
           </div>
+
+          {canPromoteClass && (
+            <button
+              type="button"
+              disabled={promotingClass}
+              onClick={openBulkPromoteModal}
+              className="w-full py-3 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 disabled:opacity-50 text-white font-black text-xs rounded-2xl shadow-md shadow-indigo-600/25 flex items-center justify-center gap-2 active:scale-98 transition-all"
+            >
+              <ArrowUpRight className="w-4 h-4" />
+              <span>Promote Whole Class ({students.length} Students)</span>
+            </button>
+          )}
         </div>
       )}
 
       {/* TAB 2: STUDENTS */}
       {activeTab === 'students' && (
         <div className="space-y-2.5">
+          {canPromoteClass && (
+            <div className="flex items-center justify-between bg-indigo-50 border border-indigo-200 rounded-2xl px-3.5 py-2.5">
+              <div>
+                <span className="text-xs font-extrabold text-indigo-950 block">
+                  Promote Class Students
+                </span>
+                <span className="text-[10px] text-indigo-700">
+                  Move all or selected students to the next class in 1 click
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={promotingClass}
+                onClick={openBulkPromoteModal}
+                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-extrabold text-xs rounded-xl flex items-center gap-1 shadow-xs"
+              >
+                <ArrowUpRight className="w-3.5 h-3.5" />
+                <span>Promote Class</span>
+              </button>
+            </div>
+          )}
           {students.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-xs space-y-2">
               <p>No students enrolled in this class yet.</p>
@@ -327,6 +448,153 @@ const ClassDetail = () => {
           >
             Configure Fee Structure for {classData.name}
           </Link>
+        </div>
+      )}
+
+      {/* Bulk Whole-Class Promotion Modal */}
+      {promoteModalOpen && (
+        <div className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+          <form
+            onSubmit={handleBulkPromote}
+            className="w-full max-w-[420px] bg-white rounded-3xl p-4 shadow-2xl border border-slate-200 space-y-3 max-h-[88vh] overflow-y-auto text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div>
+                <h3 className="text-sm font-black text-slate-900">
+                  Promote Class: {classData.name} - {classData.section}
+                </h3>
+                <p className="text-[10px] text-slate-500">
+                  Select target class &amp; students to promote together
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPromoteModalOpen(false)}
+                className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-600 mb-1">Next Class *</label>
+                <select
+                  required
+                  value={targetClassId}
+                  onChange={(e) => setTargetClassId(e.target.value)}
+                  className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800"
+                >
+                  <option value="">-- Select Class --</option>
+                  {allClasses.map((c) => {
+                    const cid = c.id || c._id;
+                    const isSame = cid === id;
+                    return (
+                      <option key={cid} value={cid} disabled={isSame}>
+                        {c.name} - {c.section}{isSame ? ' (Current)' : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-600 mb-1">Academic Session</label>
+                <select
+                  value={targetSessionId}
+                  onChange={(e) => setTargetSessionId(e.target.value)}
+                  className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold"
+                >
+                  {allSessions.map((s) => (
+                    <option key={s.id || s._id} value={s.id || s._id}>
+                      {s.name}{s.isActive ? ' (Active)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase text-slate-600">
+                  Students ({selectedStudentIds.length}/{students.length} Selected)
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedStudentIds(
+                      selectedStudentIds.length === students.length
+                        ? []
+                        : students.map((s) => s.id || s._id)
+                    )
+                  }
+                  className="text-[10px] font-extrabold text-indigo-700 hover:underline"
+                >
+                  {selectedStudentIds.length === students.length ? 'Deselect All' : 'Select All'}
+                </button>
+              </div>
+
+              <div className="max-h-44 overflow-y-auto border border-slate-200 rounded-2xl divide-y divide-slate-100 bg-slate-50/50">
+                {students.map((s) => {
+                  const sid = s.id || s._id;
+                  const checked = selectedStudentIds.includes(sid);
+                  return (
+                    <button
+                      key={sid}
+                      type="button"
+                      onClick={() => toggleStudentSelection(sid)}
+                      className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-white transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-bold text-slate-900 block truncate">
+                          {s.firstName} {s.lastName}
+                        </span>
+                        <span className="text-[10px] text-slate-500 font-mono">
+                          Roll #{s.rollNo} • Adm: {s.admissionNo}
+                        </span>
+                      </div>
+                      {checked ? (
+                        <CheckSquare className="w-4 h-4 text-indigo-600 flex-shrink-0" />
+                      ) : (
+                        <Square className="w-4 h-4 text-slate-300 flex-shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-[11px]">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-600">Re-Admission Fee (Settings):</span>
+                <span
+                  className={`font-black px-2 py-0.5 rounded-md border text-[10px] ${
+                    schoolPolicy
+                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                      : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  }`}
+                >
+                  {schoolPolicy ? 'YES (Admission Fee Charged)' : 'NO (Regular Fee Only)'}
+                </span>
+              </div>
+              <p className="text-[10px] text-slate-500">
+                All promoted students will be charged monthly fees from Session Start (April) for all 12 months.
+              </p>
+            </div>
+
+            <button
+              type="submit"
+              disabled={promotingClass || selectedStudentIds.length === 0 || !targetClassId}
+              className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-black rounded-2xl flex items-center justify-center gap-1.5 shadow-md"
+            >
+              <ArrowUpRight className="w-4 h-4" />
+              <span>
+                {promotingClass
+                  ? 'Promoting Class...'
+                  : `Promote ${selectedStudentIds.length} Student${selectedStudentIds.length === 1 ? '' : 's'}`}
+              </span>
+            </button>
+          </form>
         </div>
       )}
     </div>
