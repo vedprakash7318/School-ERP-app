@@ -168,20 +168,16 @@ const Fees = () => {
                     {r.receiptNo}
                   </span>
                   <h3 className="text-sm font-extrabold text-slate-900 mt-1">
-                    {r.student?.firstName} {r.student?.lastName}
+                    {r.studentName || `${r.student?.firstName || ''} ${r.student?.lastName || ''}`.trim()}
                   </h3>
                   <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5 mt-0.5">
-                    <span>Adm: {r.student?.admissionNo}</span>
+                    <span>Adm: {r.admissionNo || r.student?.admissionNo || 'N/A'}</span>
                     <span>•</span>
                     <span className="font-semibold text-slate-700">
-                      {r.paymentClassName ||
-                        (r.student?.classRoom ? `${r.student.classRoom.name}-${r.student.classRoom.section}` : 'N/A')}
+                      {r.className ||
+                        r.paymentClassName ||
+                        (r.student?.classRoom ? `${r.student.classRoom.name} - ${r.student.classRoom.section}` : 'N/A')}
                     </span>
-                    {r.wasPromotedAfterPayment && (
-                      <span className="text-[9px] font-extrabold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200">
-                        Old Student • Now {r.currentClassName}
-                      </span>
-                    )}
                   </div>
                 </div>
 
