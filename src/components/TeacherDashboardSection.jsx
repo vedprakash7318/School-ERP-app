@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import LocationGuardBanner from './LocationGuardBanner';
-import { InlineLoader } from './SkeletonLoader';
+import { DashboardSkeleton } from './SkeletonLoader';
 import { getCached, setCached } from '../utils/fastCache';
 import { getDeviceId, getDeviceLabel, getCurrentGPS } from '../utils/deviceId';
 import {
@@ -81,7 +81,7 @@ const TeacherDashboardSection = () => {
   };
 
   if (loading && !overview) {
-    return <InlineLoader label="Loading workspace..." />;
+    return <DashboardSkeleton />;
   }
 
   const staff = overview?.staff;

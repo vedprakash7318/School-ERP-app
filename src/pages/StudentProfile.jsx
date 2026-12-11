@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { InlineLoader } from '../components/SkeletonLoader';
+import { StudentProfileSkeleton } from '../components/SkeletonLoader';
 import { getCached, setCached } from '../utils/fastCache';
 import { useSmartBack } from '../utils/navigation';
 import api from '../services/api';
@@ -89,7 +89,7 @@ const StudentProfile = () => {
   };
 
   if (loading && !profile) {
-    return <InlineLoader label="Loading student profile..." />;
+    return <StudentProfileSkeleton />;
   }
 
   if (!profile) return null;

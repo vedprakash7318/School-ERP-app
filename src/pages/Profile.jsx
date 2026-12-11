@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
-import { InlineLoader } from '../components/SkeletonLoader';
+import { ProfileSkeleton, CardListSkeleton } from '../components/SkeletonLoader';
 import { getCached, setCached } from '../utils/fastCache';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import {
@@ -645,7 +645,7 @@ const Profile = () => {
     : !user?.isSubscriptionActive;
 
   if (loading && !school && !teacherOverview) {
-    return <InlineLoader label="Loading profile..." />;
+    return <ProfileSkeleton />;
   }
 
   const options = isTeacherOrStaff
@@ -2273,7 +2273,7 @@ const Profile = () => {
             </div>
 
             {loadingFeeStructures && feeStructures.length === 0 ? (
-              <InlineLoader label="Loading fee structures..." compact />
+              <CardListSkeleton count={3} />
             ) : feeStructures.length === 0 ? (
               <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-2.5">
                 <div className="w-10 h-10 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto">

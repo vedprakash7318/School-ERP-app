@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../services/api';
-import { InlineLoader } from '../components/SkeletonLoader';
+import { DetailSkeleton } from '../components/SkeletonLoader';
 import { useSmartBack } from '../utils/navigation';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -163,7 +163,7 @@ const ClassDetail = () => {
   };
 
   if (loading) {
-    return <InlineLoader label="Loading class details..." />;
+    return <DetailSkeleton />;
   }
 
   if (!classData) {

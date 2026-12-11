@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { InlineLoader, SyncBadge } from '../components/SkeletonLoader';
+import { DashboardSkeleton, SyncBadge } from '../components/SkeletonLoader';
 import TeacherDashboardSection from '../components/TeacherDashboardSection';
 import { getCached, setCached } from '../utils/fastCache';
 import { Link } from 'react-router-dom';
@@ -85,7 +85,7 @@ const Dashboard = () => {
   }
 
   if (loading && !data) {
-    return <InlineLoader label="Loading dashboard..." />;
+    return <DashboardSkeleton />;
   }
 
   return (

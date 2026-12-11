@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import MonthlyAttendanceCalendar from '../components/MonthlyAttendanceCalendar';
 import api from '../services/api';
-import { InlineLoader } from '../components/SkeletonLoader';
+import { DetailSkeleton } from '../components/SkeletonLoader';
 import { getCached, setCached } from '../utils/fastCache';
 import { useSmartBack } from '../utils/navigation';
 import {
@@ -121,7 +121,7 @@ const StaffProfile = () => {
   };
 
   if (loading && !staff) {
-    return <InlineLoader label="Loading staff profile..." />;
+    return <DetailSkeleton />;
   }
 
   if (!staff) {

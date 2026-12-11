@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { InlineLoader } from '../components/SkeletonLoader';
+import { FormSkeleton, FeeLedgerSkeleton } from '../components/SkeletonLoader';
 import { useSmartBack } from '../utils/navigation';
 import api from '../services/api';
 import UpiQrCode from '../components/UpiQrCode';
@@ -64,7 +64,7 @@ const FeeCollection = () => {
   const fetchInitialData = async () => {
     try {
       const [stuRes, pmRes] = await Promise.all([
-        api.get('/school-admin/students', { params: { limit: 500, status: 'ACTIVE' } }),
+        api.get('/school-admin/students', { params: { limit: 500, status: 'ACTIVE', compact: '1' } }),
         api.get('/school-admin/payment-methods'),
       ]);
       if (stuRes.data.success) {
@@ -186,7 +186,7 @@ const FeeCollection = () => {
   };
 
   if (loading) {
-    return <InlineLoader label="Loading fee counter..." />;
+    return <FormSkeleton fields={4} />;
   }
 
   return (
@@ -338,7 +338,7 @@ const FeeCollection = () => {
               </div>
 
               {loadingLedger ? (
-                <InlineLoader label="Loading student fee ledger..." compact />
+                <FeeLedgerSkeleton />
               ) : studentLedger ? (
                 <div className="space-y-2 pt-2 border-t border-slate-200/80">
                   <div className="grid grid-cols-3 gap-2 text-center">
