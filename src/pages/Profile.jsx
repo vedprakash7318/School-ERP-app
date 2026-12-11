@@ -227,7 +227,7 @@ const Profile = () => {
         return;
       }
 
-      const settingsPromise = api.get('/school-admin/settings').then((settingsRes) => {
+      const settingsPromise = api.get(`/school-admin/settings?_t=${Date.now()}`).then((settingsRes) => {
         if (settingsRes.data.success) {
           const s = settingsRes.data.data;
           setSchool(s);
@@ -375,10 +375,18 @@ const Profile = () => {
     }
   };
 
-  // Logo upload with compression & durable Data URL persistence
+  // Logo upload with compression, durable Data URL & immediate persistence
   const handleLogoUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (isExpired) {
+      setSchoolMsg({
+        error: 'Subscription Expired: School ERP is in Read-Only mode. Updating school logo is locked.',
+        success: '',
+      });
+      e.target.value = '';
+      return;
+    }
 
     setUploadingLogo(true);
     setLogoLoadError(false);
@@ -404,11 +412,23 @@ const Profile = () => {
       }
 
       setSchoolForm((prev) => ({ ...prev, logo: finalLogoUrl }));
+      updateSchoolInfo({ logo: finalLogoUrl });
+
+      // Persist logo immediately so reloading or switching pages keeps the new logo
+      const saveRes = await api.put('/school-admin/settings', { logo: finalLogoUrl });
+      if (saveRes.data?.success) {
+        const updatedSchool = saveRes.data.data;
+        setSchool(updatedSchool);
+        setCached('profile-school', updatedSchool);
+        updateSchoolInfo(updatedSchool);
+        setLogoLoadError(false);
+        toast.success('School logo uploaded & saved!');
+        setSchoolMsg({ success: 'School logo uploaded and saved!', error: '' });
+      }
     } catch (err) {
-      setSchoolMsg({
-        error: err.message || 'Failed to process selected logo image.',
-        success: '',
-      });
+      const msg = err.response?.data?.message || err.message || 'Failed to upload & save school logo.';
+      toast.error(msg);
+      setSchoolMsg({ error: msg, success: '' });
     } finally {
       setUploadingLogo(false);
       e.target.value = '';
