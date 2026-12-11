@@ -93,31 +93,49 @@ export const AuthProvider = ({ children }) => {
     });
   }, []);
 
-  const refreshUser = useCallback(async () => {
+  const refreshUser = useCallback(async (force = false) => {
     const token = localStorage.getItem('school_admin_token');
     if (!token) return null;
-    try {
-      const res = await api.get(`/auth/me?_t=${Date.now()}`);
-      if (res.data.success && res.data.user) {
-        const freshUser = res.data.user;
-        freshUser.isSubscriptionActive = computeIsSubscriptionActive(freshUser);
-        localStorage.setItem('school_admin_user', JSON.stringify(freshUser));
-        setUserState(freshUser);
-        return freshUser;
-      }
-    } catch (e) {
-      if (e.response?.status === 401) {
-        logout();
-      }
+
+    if (!force && refreshUser._inFlight) {
+      return refreshUser._inFlight;
     }
-    return null;
+
+    const reqPromise = api
+      .get('/auth/me')
+      .then((res) => {
+        if (res.data.success && res.data.user) {
+          const freshUser = res.data.user;
+          freshUser.isSubscriptionActive = computeIsSubscriptionActive(freshUser);
+          localStorage.setItem('school_admin_user', JSON.stringify(freshUser));
+          setUserState(freshUser);
+          refreshUser._lastAt = Date.now();
+          return freshUser;
+        }
+        return null;
+      })
+      .catch((e) => {
+        if (e.response?.status === 401) {
+          localStorage.removeItem('school_admin_token');
+          localStorage.removeItem('school_admin_user');
+          setUserState(null);
+        }
+        return null;
+      })
+      .finally(() => {
+        refreshUser._inFlight = null;
+      });
+
+    refreshUser._inFlight = reqPromise;
+    return reqPromise;
   }, []);
 
   useEffect(() => {
-    refreshUser();
+    refreshUser(true);
 
-    // Auto-refresh user when window regains focus (e.g. admin switches back from Super Admin tab)
+    // Auto-refresh user when window regains focus (throttled to 30s to prevent redundant API bursts)
     const handleFocus = () => {
+      if (Date.now() - (refreshUser._lastAt || 0) < 30000) return;
       refreshUser();
     };
     window.addEventListener('focus', handleFocus);
