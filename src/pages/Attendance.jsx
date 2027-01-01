@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import MonthlyAttendanceCalendar from '../components/MonthlyAttendanceCalendar';
 import LocationGuardBanner from '../components/LocationGuardBanner';
+import LiveWorkTimer from '../components/LiveWorkTimer';
 import {
   getDeviceId,
   getDeviceLabel,
@@ -758,17 +759,25 @@ const Attendance = () => {
 
             {todayAtt?.marked ? (
               <div className="space-y-2.5">
-                <div className="p-3 bg-emerald-500/20 border border-emerald-400/30 rounded-2xl text-xs space-y-1">
-                  <div className="flex items-center justify-between">
+                <div className="p-3 bg-emerald-500/20 border border-emerald-400/30 rounded-2xl text-xs space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="font-black text-white flex items-center gap-1.5">
                       <CheckCircle2 className="w-4 h-4 text-emerald-300" />
                       {todayAtt.record?.status?.replace('_', ' ')}
                     </span>
-                    {todayAtt.record?.isLate && (
-                      <span className="text-[10px] font-bold bg-amber-500/30 text-amber-200 px-2 py-0.5 rounded-full">
-                        Late {todayAtt.record.lateMinutes}m
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {todayAtt.record?.isLate && (
+                        <span className="text-[10px] font-bold bg-amber-500/30 text-amber-200 px-2 py-0.5 rounded-full">
+                          Late {todayAtt.record.lateMinutes}m
+                        </span>
+                      )}
+                      <LiveWorkTimer
+                        checkInTime={todayAtt.record?.checkInTime}
+                        checkOutTime={todayAtt.record?.checkOutTime}
+                        workingMinutes={todayAtt.record?.workingMinutes}
+                        status={todayAtt.record?.status}
+                      />
+                    </div>
                   </div>
                   <div className="text-[11px] text-emerald-200 flex flex-wrap gap-x-3 gap-y-0.5">
                     {todayAtt.record?.checkInTime && (
@@ -1267,19 +1276,30 @@ const Attendance = () => {
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 text-[10px]">
-                      <span className="text-slate-500 flex items-center gap-1">
-                        <Clock className="w-3 h-3 text-slate-400" />
-                        {s.attendance?.checkInTime
-                          ? `In: ${formatTime(s.attendance.checkInTime)}${
-                              s.attendance.checkOutTime
-                                ? ` • Out: ${formatTime(s.attendance.checkOutTime)}`
-                                : ''
-                            }`
-                          : s.attendance
-                          ? `Marked (${s.attendance.markType?.replace('_', ' ')})`
-                          : 'Waiting for self check-in'}
-                      </span>
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 text-[10px]">
+                      <div className="flex items-center gap-2 flex-wrap min-w-0">
+                        <span className="text-slate-500 flex items-center gap-1">
+                          <Clock className="w-3 h-3 text-slate-400" />
+                          {s.attendance?.checkInTime
+                            ? `In: ${formatTime(s.attendance.checkInTime)}${
+                                s.attendance.checkOutTime
+                                  ? ` • Out: ${formatTime(s.attendance.checkOutTime)}`
+                                  : ''
+                              }`
+                            : s.attendance
+                            ? `Marked (${s.attendance.markType?.replace('_', ' ')})`
+                            : 'Waiting for self check-in'}
+                        </span>
+                        {s.attendance?.checkInTime && (
+                          <LiveWorkTimer
+                            compact
+                            checkInTime={s.attendance.checkInTime}
+                            checkOutTime={s.attendance.checkOutTime}
+                            workingMinutes={s.attendance.workingMinutes}
+                            status={s.status}
+                          />
+                        )}
+                      </div>
 
                       {isAdminOwner && s.hasRegisteredDevice ? (
                         <button

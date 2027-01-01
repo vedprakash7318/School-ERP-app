@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import LocationGuardBanner from './LocationGuardBanner';
 import { DashboardSkeleton } from './SkeletonLoader';
+import LiveWorkTimer from './LiveWorkTimer';
 import { getCached, setCached } from '../utils/fastCache';
 import { getDeviceId, getDeviceLabel, getCurrentGPS } from '../utils/deviceId';
 import {
@@ -134,7 +135,7 @@ const TeacherDashboardSection = () => {
 
           {todayAtt?.marked ? (
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold text-emerald-300">
+              <div className="flex items-center justify-between gap-2 flex-wrap text-xs font-bold text-emerald-300">
                 <span className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
                   {todayAtt.record?.status?.replace('_', ' ')} •{' '}
@@ -151,6 +152,12 @@ const TeacherDashboardSection = () => {
                       })}`
                     : ''}
                 </span>
+                <LiveWorkTimer
+                  checkInTime={todayAtt.record?.checkInTime}
+                  checkOutTime={todayAtt.record?.checkOutTime}
+                  workingMinutes={todayAtt.record?.workingMinutes}
+                  status={todayAtt.record?.status}
+                />
               </div>
               {['PRESENT', 'HALF_DAY'].includes(todayAtt.record?.status) &&
                 !todayAtt.record?.checkOutTime && (
