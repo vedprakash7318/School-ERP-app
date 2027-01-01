@@ -373,7 +373,10 @@ const Dashboard = () => {
           Institution Live Counts
         </h3>
         <div className="grid grid-cols-2 gap-3">
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+          <Link
+            to="/students"
+            className="bg-white p-4 rounded-2xl border border-slate-200 hover:border-emerald-300 hover:shadow-sm shadow-xs block active:scale-95 transition-all"
+          >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500">Active Students</span>
               <span className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
@@ -383,9 +386,12 @@ const Dashboard = () => {
             <div className="text-2xl font-black text-slate-900 mt-2">
               {data?.totalStudents || 0}
             </div>
-          </div>
+          </Link>
 
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+          <Link
+            to="/staff"
+            className="bg-white p-4 rounded-2xl border border-slate-200 hover:border-amber-300 hover:shadow-sm shadow-xs block active:scale-95 transition-all"
+          >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500">Teachers</span>
               <span className="p-2 rounded-xl bg-amber-50 text-amber-600">
@@ -395,9 +401,12 @@ const Dashboard = () => {
             <div className="text-2xl font-black text-slate-900 mt-2">
               {data?.totalStaff || 0}
             </div>
-          </div>
+          </Link>
 
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+          <Link
+            to="/classes"
+            className="bg-white p-4 rounded-2xl border border-slate-200 hover:border-teal-300 hover:shadow-sm shadow-xs block active:scale-95 transition-all"
+          >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500">Classes</span>
               <span className="p-2 rounded-xl bg-teal-50 text-teal-600">
@@ -407,9 +416,12 @@ const Dashboard = () => {
             <div className="text-2xl font-black text-slate-900 mt-2">
               {data?.totalClasses || 0}
             </div>
-          </div>
+          </Link>
 
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+          <Link
+            to="/subjects"
+            className="bg-white p-4 rounded-2xl border border-slate-200 hover:border-indigo-300 hover:shadow-sm shadow-xs block active:scale-95 transition-all"
+          >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500">Subjects</span>
               <span className="p-2 rounded-xl bg-indigo-50 text-indigo-600">
@@ -419,7 +431,7 @@ const Dashboard = () => {
             <div className="text-2xl font-black text-slate-900 mt-2">
               {data?.totalSubjects || 0}
             </div>
-          </div>
+          </Link>
         </div>
       </div>
 
