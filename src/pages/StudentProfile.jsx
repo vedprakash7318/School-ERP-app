@@ -791,7 +791,12 @@ const StudentProfile = () => {
                   Class Fee Structure ({feeStructure.className})
                 </h3>
                 <span className="text-[9px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full">
-                  {feeStructure.billingCycle || 'MONTHLY'}
+                  {{
+                    MONTHLY: 'Monthly',
+                    QUARTERLY: 'Quarterly',
+                    HALF_YEARLY: 'Half-Yearly',
+                    ANNUALLY: 'Yearly',
+                  }[feeStructure.billingCycle] || feeStructure.billingCycle || 'Monthly'}
                 </span>
               </div>
               <div className="grid grid-cols-1 gap-1.5">

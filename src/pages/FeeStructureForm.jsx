@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
 import { InlineLoader } from '../components/SkeletonLoader';
+import { getCached, setCached, clearFastCache } from '../utils/fastCache';
 import { useSmartBack } from '../utils/navigation';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -24,10 +25,22 @@ const FeeStructureForm = () => {
   const goBack = useSmartBack('/fee-structure');
   const isEditing = Boolean(id && id !== 'undefined');
 
-  const [activeSession, setActiveSession] = useState(null);
-  const [classes, setClasses] = useState([]);
-  const [existingStructures, setExistingStructures] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cachedSessions = getCached('sessions');
+  const cachedClasses = getCached('classes');
+  const cachedFees = getCached('profile-fees');
+
+  const initialActiveSession = Array.isArray(cachedSessions)
+    ? cachedSessions.find((s) => s.isActive) || null
+    : cachedFees?.activeSession || null;
+  const initialExisting = Array.isArray(cachedFees?.list) ? cachedFees.list : [];
+  const initialClasses = Array.isArray(cachedClasses) ? cachedClasses : [];
+
+  const [activeSession, setActiveSession] = useState(initialActiveSession);
+  const [classes, setClasses] = useState(initialClasses);
+  const [existingStructures, setExistingStructures] = useState(initialExisting);
+  const [loading, setLoading] = useState(
+    isEditing || (!initialClasses.length && !initialActiveSession)
+  );
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -36,9 +49,9 @@ const FeeStructureForm = () => {
     billingCycle: 'MONTHLY',
     heads: [
       { name: 'Tuition Fee', amount: '2500', frequency: 12, isAdmissionFee: false },
-      { name: 'Annual Admission Fee', amount: '6000', frequency: 1, isAdmissionFee: true },
-      { name: 'Exam & Term Fee', amount: '2000', frequency: 1, isAdmissionFee: false },
-      { name: 'Computer & Lab Fee', amount: '1200', frequency: 4, isAdmissionFee: false },
+      { name: 'Admission Fee', amount: '6000', frequency: 1, isAdmissionFee: true },
+      { name: 'Exam Fee', amount: '2000', frequency: 1, isAdmissionFee: false },
+      { name: 'Lab / Computer Fee', amount: '1200', frequency: 4, isAdmissionFee: false },
     ],
   });
 
@@ -56,12 +69,16 @@ const FeeStructureForm = () => {
 
       let active = null;
       if (sessRes.data.success) {
+        setCached('sessions', sessRes.data.data || []);
         active = sessRes.data.data.find((s) => s.isActive) || null;
         setActiveSession(active);
       }
 
       const existingList = fsListRes.data?.success ? fsListRes.data.data || [] : [];
       setExistingStructures(existingList);
+      if (fsListRes.data?.success) {
+        setCached('profile-fees', { list: existingList, activeSession: active || fsListRes.data.activeSession || null });
+      }
 
       const configuredSet = new Set(
         existingList
@@ -77,6 +94,7 @@ const FeeStructureForm = () => {
       if (clsRes.data.success) {
         const clsData = clsRes.data.data || [];
         setClasses(clsData);
+        setCached('classes', clsData);
         if (clsData.length > 0 && !isEditing) {
           const firstAvailable = clsData.find(
             (c) => !configuredSet.has((c.name || '').trim().toLowerCase())
@@ -187,6 +205,7 @@ const FeeStructureForm = () => {
         await api.post('/school-admin/fee-structures', payload);
       }
 
+      clearFastCache();
       goBack('/fee-structure', { replace: true });
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Failed to save fee structure.');
@@ -237,10 +256,10 @@ const FeeStructureForm = () => {
       <div className="bg-gradient-to-r from-emerald-800 to-teal-800 text-white rounded-2xl p-4 shadow-sm flex items-center justify-between">
         <div>
           <h2 className="text-sm font-black tracking-tight">
-            {isEditing ? 'Edit Fee Structure' : 'Create Class Fee Structure'}
+            {isEditing ? 'Edit Class Fee' : 'Set Class Fee'}
           </h2>
           <p className="text-[10px] text-emerald-100/90 mt-0.5">
-            Configure tuition, admission, exam & installment heads
+            Add tuition, admission, exam &amp; other fees for this class
           </p>
         </div>
         <div className="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center text-emerald-200 flex-shrink-0">
@@ -261,7 +280,7 @@ const FeeStructureForm = () => {
           <div className="grid grid-cols-2 gap-2.5">
             <div>
               <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                Target Class Grade *
+                Class *
               </label>
               {uniqueClassNames.length > 0 ? (
                 <select
@@ -278,7 +297,7 @@ const FeeStructureForm = () => {
                     const alreadyCreated = configuredClassNames.has((name || '').trim().toLowerCase());
                     return (
                       <option key={name} value={name} disabled={alreadyCreated}>
-                        {alreadyCreated ? `${name} (Already Created)` : name}
+                        {alreadyCreated ? `${name} (Already Added)` : name}
                       </option>
                     );
                   })}
@@ -298,7 +317,7 @@ const FeeStructureForm = () => {
 
             <div>
               <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                Default Billing Cycle *
+                Fee Collection Schedule *
               </label>
               <select
                 disabled={isExpired}
@@ -306,19 +325,19 @@ const FeeStructureForm = () => {
                 onChange={(e) => setForm({ ...form, billingCycle: e.target.value })}
                 className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-100 disabled:text-slate-500"
               >
-                <option value="MONTHLY">Monthly (12 Inst.)</option>
-                <option value="QUARTERLY">Quarterly (4 Inst.)</option>
-                <option value="HALF_YEARLY">Half-Yearly (2 Inst.)</option>
-                <option value="ANNUALLY">Annually (1 Inst.)</option>
+                <option value="MONTHLY">Monthly (12 Months)</option>
+                <option value="QUARTERLY">Quarterly (4 Times / Yr)</option>
+                <option value="HALF_YEARLY">Half-Yearly (2 Times / Yr)</option>
+                <option value="ANNUALLY">Yearly (1 Time)</option>
               </select>
             </div>
           </div>
         </div>
 
-        {/* Breakdown Heads */}
+        {/* Fee Items */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 space-y-3">
           <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
-            <span className="text-xs font-bold text-slate-800">Fee Breakdown Heads</span>
+            <span className="text-xs font-bold text-slate-800">Fee Items</span>
             {!isExpired && (
               <button
                 type="button"
@@ -326,7 +345,7 @@ const FeeStructureForm = () => {
                 className="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200 flex items-center gap-1 active:scale-95 transition-transform"
               >
                 <Plus className="w-3 h-3" />
-                <span>Add Head</span>
+                <span>Add Fee</span>
               </button>
             )}
           </div>
@@ -345,7 +364,7 @@ const FeeStructureForm = () => {
                       type="text"
                       required
                       disabled={isExpired}
-                      placeholder="Head Name (e.g. Tuition)"
+                      placeholder="Fee Name (e.g. Tuition)"
                       value={head.name}
                       onChange={(e) => handleHeadChange(idx, 'name', e.target.value)}
                       className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold disabled:bg-slate-100 disabled:text-slate-500"
@@ -369,10 +388,10 @@ const FeeStructureForm = () => {
                       onChange={(e) => handleHeadChange(idx, 'frequency', e.target.value)}
                       className="w-full px-1.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[10px] font-medium disabled:bg-slate-100 disabled:text-slate-500"
                     >
-                      <option value="12">12/yr (Mo)</option>
-                      <option value="4">4/yr (Qtr)</option>
-                      <option value="2">2/yr (Term)</option>
-                      <option value="1">1/yr (Once)</option>
+                      <option value="12">Monthly (12x)</option>
+                      <option value="4">Quarterly (4x)</option>
+                      <option value="2">Half-Yr (2x)</option>
+                      <option value="1">One Time (1x)</option>
                     </select>
                   </div>
                   <div className="col-span-1 text-center">
@@ -396,7 +415,7 @@ const FeeStructureForm = () => {
                     className="w-3.5 h-3.5 accent-emerald-600 rounded"
                   />
                   <span>
-                    Admission Fee Head (automatically skipped on promotion unless enabled in school policy)
+                    Admission Fee (auto-waived for promoted / old students unless enabled in Fee Setup)
                   </span>
                 </label>
               </div>
@@ -406,7 +425,7 @@ const FeeStructureForm = () => {
 
           {/* Total Calculation Strip */}
           <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 flex items-center justify-between text-xs">
-            <span className="font-extrabold text-emerald-900">Total Annual Computed Fee:</span>
+            <span className="font-extrabold text-emerald-900">Total Yearly Fee:</span>
             <span className="text-base font-black text-emerald-950 font-mono">
               ₹{calculatedTotal.toLocaleString('en-IN')}
             </span>
@@ -433,10 +452,10 @@ const FeeStructureForm = () => {
               <CreditCard className="w-5 h-5" />
               <span>
                 {submitting
-                  ? 'Saving Fee Plan...'
+                  ? 'Saving Fee...'
                   : allClassesConfigured
-                  ? 'All Classes Already Configured'
-                  : 'Save & Publish Fee Structure'}
+                  ? 'All Classes Already Added'
+                  : 'Save Fee Setup'}
               </span>
             </button>
           )}

@@ -15,6 +15,14 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
+const formatFeeSchedule = (cycle) =>
+  ({
+    MONTHLY: 'Monthly',
+    QUARTERLY: 'Quarterly',
+    HALF_YEARLY: 'Half-Yearly',
+    ANNUALLY: 'Yearly',
+  }[cycle] || cycle || 'Monthly');
+
 const FeeStructure = () => {
   const goBack = useSmartBack('/fees');
   const { user, isExpired: authExpired } = useAuth();
@@ -145,9 +153,9 @@ const FeeStructure = () => {
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
                     <th className="py-2.5 px-3">Class</th>
-                    <th className="py-2.5 px-3">Billing</th>
-                    <th className="py-2.5 px-3 text-center">Heads</th>
-                    <th className="py-2.5 px-3 text-right">Annual Total</th>
+                    <th className="py-2.5 px-3">Fee Cycle</th>
+                    <th className="py-2.5 px-3 text-center">Fee Items</th>
+                    <th className="py-2.5 px-3 text-right">Yearly Fee</th>
                     <th className="py-2.5 px-3 text-right">Action</th>
                   </tr>
                 </thead>
@@ -160,7 +168,7 @@ const FeeStructure = () => {
                       </td>
                       <td className="py-2.5 px-3">
                         <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                          {st.billingCycle}
+                          {formatFeeSchedule(st.billingCycle)}
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-center font-semibold text-slate-600">
@@ -204,7 +212,7 @@ const FeeStructure = () => {
                 <div className="flex items-center gap-2">
                   <h3 className="text-base font-black">{selectedStructure.className}</h3>
                   <span className="text-[10px] font-bold bg-white/15 text-emerald-100 px-2 py-0.5 rounded border border-white/20">
-                    {selectedStructure.billingCycle}
+                    {formatFeeSchedule(selectedStructure.billingCycle)}
                   </span>
                 </div>
                 <p className="text-[11px] text-emerald-200 mt-0.5">

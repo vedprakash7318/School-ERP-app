@@ -1911,7 +1911,7 @@ const Profile = () => {
 
             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800 text-xs">
               <div>
-                <span className="text-slate-400 block text-[10px]">Billing Cycle:</span>
+                <span className="text-slate-400 block text-[10px]">Plan Cycle:</span>
                 <span className="font-mono font-bold text-slate-200">
                   {subscription?.plan?.billingCycle || 'ANNUAL'}
                 </span>
@@ -2350,7 +2350,12 @@ const Profile = () => {
                       <div className="flex items-center gap-1.5">
                         <h4 className="text-sm font-black text-slate-900">{st.className}</h4>
                         <span className="text-[10px] font-extrabold px-2 py-0.5 bg-teal-50 text-teal-800 rounded-md border border-teal-200">
-                          {st.billingCycle || 'MONTHLY'}
+                          {{
+                            MONTHLY: 'Monthly',
+                            QUARTERLY: 'Quarterly',
+                            HALF_YEARLY: 'Half-Yearly',
+                            ANNUALLY: 'Yearly',
+                          }[st.billingCycle] || st.billingCycle || 'Monthly'}
                         </span>
                       </div>
                       <span className="text-xs font-extrabold text-emerald-700 block mt-0.5 font-mono">
