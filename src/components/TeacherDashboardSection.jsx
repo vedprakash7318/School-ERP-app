@@ -62,11 +62,13 @@ const TeacherDashboardSection = () => {
     }
     setMarking(true);
     try {
-      const pos = await getCurrentGPS();
+      const pos =
+        action === 'CHECK_OUT'
+          ? await getCurrentGPS().catch(() => null)
+          : await getCurrentGPS();
       const res = await api.post('/school-admin/attendance/mark-self', {
         action,
-        latitude: pos.latitude,
-        longitude: pos.longitude,
+        ...(pos ? { latitude: pos.latitude, longitude: pos.longitude } : {}),
         deviceId: getDeviceId(),
         deviceLabel: getDeviceLabel(),
       });
@@ -163,12 +165,12 @@ const TeacherDashboardSection = () => {
                 !todayAtt.record?.checkOutTime && (
                   <button
                     type="button"
-                    disabled={marking || isExpired || !attConfig?.isConfigured}
+                    disabled={marking || isExpired}
                     onClick={() => handleGeoAction('CHECK_OUT')}
                     className="w-full py-2 bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white font-black text-xs rounded-xl flex items-center justify-center gap-1.5"
                   >
                     <Navigation className="w-3.5 h-3.5" />
-                    <span>{marking ? 'Verifying GPS...' : 'Check Out (GPS)'}</span>
+                    <span>{marking ? 'Checking Out...' : 'Check Out'}</span>
                   </button>
                 )}
             </div>

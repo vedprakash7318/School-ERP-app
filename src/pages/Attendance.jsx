@@ -287,7 +287,7 @@ const Attendance = () => {
     }
   }, [canManage, activeTab, loadDailyRegister, loadAdminRequests, requestStatusFilter]);
 
-  // Self Check-In / Check-Out (GPS)
+  // Self Check-In (GPS) / Check-Out (Anytime)
   const handleGeoAction = async (action) => {
     if (isExpired) {
       toast.lock('Subscription expired. Marking attendance is locked.');
@@ -295,24 +295,28 @@ const Attendance = () => {
     }
     setMarkingSelf(true);
     try {
-      const pos = await getCurrentGPS();
-      if (config?.latitude != null && config?.longitude != null) {
+      const pos =
+        action === 'CHECK_OUT'
+          ? await getCurrentGPS().catch(() => null)
+          : await getCurrentGPS();
+      if (pos && config?.latitude != null && config?.longitude != null) {
         setGpsDistance(
           calculateDistanceMeters(pos.latitude, pos.longitude, config.latitude, config.longitude)
         );
       }
-      reverseGeocodeLocation(pos.latitude, pos.longitude).then((placeName) => {
-        setFetchedLocationInfo({
-          latitude: pos.latitude,
-          longitude: pos.longitude,
-          accuracy: pos.accuracy,
-          placeName: placeName || '',
+      if (pos) {
+        reverseGeocodeLocation(pos.latitude, pos.longitude).then((placeName) => {
+          setFetchedLocationInfo({
+            latitude: pos.latitude,
+            longitude: pos.longitude,
+            accuracy: pos.accuracy,
+            placeName: placeName || '',
+          });
         });
-      });
+      }
       const res = await api.post('/school-admin/attendance/mark-self', {
         action,
-        latitude: pos.latitude,
-        longitude: pos.longitude,
+        ...(pos ? { latitude: pos.latitude, longitude: pos.longitude } : {}),
         deviceId: getDeviceId(),
         deviceLabel: getDeviceLabel(),
       });
@@ -798,12 +802,12 @@ const Attendance = () => {
                   !todayAtt.record?.checkOutTime && (
                     <button
                       type="button"
-                      disabled={markingSelf || isExpired || !config?.isConfigured}
+                      disabled={markingSelf || isExpired}
                       onClick={() => handleGeoAction('CHECK_OUT')}
                       className="w-full py-2.5 bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white font-black text-xs rounded-2xl flex items-center justify-center gap-2 active:scale-98 transition-all"
                     >
                       <LogOut className="w-4 h-4" />
-                      <span>{markingSelf ? 'Verifying GPS...' : 'Check Out (GPS)'}</span>
+                      <span>{markingSelf ? 'Checking Out...' : 'Check Out'}</span>
                     </button>
                   )}
               </div>
