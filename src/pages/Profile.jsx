@@ -42,6 +42,7 @@ import {
   Copy,
   ExternalLink,
   Share2,
+  Headphones,
 } from 'lucide-react';
 
 const Profile = () => {
@@ -764,6 +765,16 @@ const Profile = () => {
           color: 'bg-teal-50 text-teal-700 border-teal-200',
         },
         {
+          id: 'support',
+          to: '/support',
+          title: 'Help & Support',
+          subtitle: 'Raise ticket, ask questions & helpline',
+          icon: Headphones,
+          color: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+          badge: 'Support',
+          badgeColor: 'bg-indigo-100 text-indigo-800',
+        },
+        {
           id: 'privacy',
           title: 'Privacy & Password',
           subtitle: 'Change login password & account security',
@@ -867,6 +878,16 @@ const Profile = () => {
           color: 'bg-emerald-50 text-emerald-700 border-emerald-200',
           badge: 'Public',
           badgeColor: 'bg-emerald-100 text-emerald-800',
+        },
+        {
+          id: 'support',
+          title: 'Help & Support',
+          subtitle: 'Raise support ticket, ask questions & helpline',
+          icon: Headphones,
+          color: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+          badge: 'Support',
+          badgeColor: 'bg-indigo-100 text-indigo-800',
+          to: '/support',
         },
         {
           id: 'privacy',

@@ -44,6 +44,7 @@ import SessionForm from './pages/SessionForm';
 import Settings from './pages/Settings';
 import Profile from './pages/Profile';
 import Trash from './pages/Trash';
+import Support from './pages/Support';
 import Attendance from './pages/Attendance';
 import TeacherClassStudents from './pages/TeacherClassStudents';
 
@@ -129,6 +130,7 @@ const App = () => {
             <Route path="/settings" element={<Settings />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/trash" element={<Trash />} />
+            <Route path="/support" element={<Support />} />
           </Route>
 
           {/* 2. Direct Auth Route */}

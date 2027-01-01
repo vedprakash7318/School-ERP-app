@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { School, ShieldCheck, AlertCircle } from 'lucide-react';
+import { School, ShieldCheck, AlertCircle, Headphones } from 'lucide-react';
 import { resolveAssetUrl } from '../utils/assetUrl';
 
 const AppHeader = ({ title, showSchoolName = true }) => {
@@ -48,9 +49,18 @@ const AppHeader = ({ title, showSchoolName = true }) => {
         </div>
       </div>
 
-      {['SUPER_ADMIN', 'SCHOOL_ADMIN'].includes(user?.role) && (
-        <div className="flex items-center flex-shrink-0">
-          {isExpired ? (
+      <div className="flex items-center gap-1.5 flex-shrink-0">
+        <Link
+          to="/support"
+          title="Help & Support Desk"
+          className="inline-flex items-center gap-1 text-[10px] font-extrabold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1 rounded-full shadow-2xs active:scale-95 transition-all"
+        >
+          <Headphones className="w-3 h-3" />
+          <span>Support</span>
+        </Link>
+
+        {['SUPER_ADMIN', 'SCHOOL_ADMIN'].includes(user?.role) && (
+          isExpired ? (
             <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full shadow-2xs">
               <AlertCircle className="w-3 h-3" />
               Expired
@@ -60,9 +70,9 @@ const AppHeader = ({ title, showSchoolName = true }) => {
               <ShieldCheck className="w-3 h-3" />
               Active
             </span>
-          )}
-        </div>
-      )}
+          )
+        )}
+      </div>
     </header>
   );
 };
