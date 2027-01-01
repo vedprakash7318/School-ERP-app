@@ -17,6 +17,28 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 
+const normalizeFeeHeads = (rawHeads = []) => {
+  const admIdx = rawHeads.findIndex(
+    (h) => Boolean(h?.isAdmissionFee) || /admission/i.test(String(h?.name || ''))
+  );
+  const existingAdm = admIdx >= 0 ? rawHeads[admIdx] : null;
+  const fixedAdmissionHead = {
+    name: 'Admission Fee',
+    amount: existingAdm && existingAdm.amount !== undefined && existingAdm.amount !== null ? String(existingAdm.amount) : '0',
+    frequency: existingAdm?.frequency || 1,
+    isAdmissionFee: true,
+  };
+  const otherHeads = rawHeads
+    .filter((_, i) => i !== admIdx)
+    .map((h) => ({
+      name: h.name || '',
+      amount: h.amount !== undefined && h.amount !== null ? String(h.amount) : '',
+      frequency: h.frequency || 1,
+      isAdmissionFee: false,
+    }));
+  return [fixedAdmissionHead, ...otherHeads];
+};
+
 const FeeStructureForm = () => {
   const { user } = useAuth();
   const isExpired = !user?.isSubscriptionActive;
@@ -48,8 +70,8 @@ const FeeStructureForm = () => {
     className: 'Class 1',
     billingCycle: 'MONTHLY',
     heads: [
-      { name: 'Tuition Fee', amount: '2500', frequency: 12, isAdmissionFee: false },
       { name: 'Admission Fee', amount: '6000', frequency: 1, isAdmissionFee: true },
+      { name: 'Tuition Fee', amount: '2500', frequency: 12, isAdmissionFee: false },
       { name: 'Exam Fee', amount: '2000', frequency: 1, isAdmissionFee: false },
       { name: 'Lab / Computer Fee', amount: '1200', frequency: 4, isAdmissionFee: false },
     ],
@@ -113,7 +135,11 @@ const FeeStructureForm = () => {
           setForm({
             className: item.className || 'Class 1',
             billingCycle: item.billingCycle || 'MONTHLY',
-            heads: item.heads?.length > 0 ? item.heads : [{ name: 'Tuition Fee', amount: '2000', frequency: 12 }],
+            heads: normalizeFeeHeads(
+              item.heads?.length > 0
+                ? item.heads
+                : [{ name: 'Tuition Fee', amount: '2000', frequency: 12 }]
+            ),
           });
         }
       }
@@ -133,6 +159,7 @@ const FeeStructureForm = () => {
   };
 
   const handleRemoveHead = (idx) => {
+    if (idx === 0) return;
     setForm((prev) => ({
       ...prev,
       heads: prev.heads.filter((_, i) => i !== idx),
@@ -140,14 +167,16 @@ const FeeStructureForm = () => {
   };
 
   const handleHeadChange = (idx, field, val) => {
+    if (idx === 0 && field === 'name') return;
     setForm((prev) => {
       const updated = prev.heads.map((h, i) => {
         if (i !== idx) return h;
-        const nextHead = { ...h, [field]: val };
-        if (field === 'name' && /admission/i.test(String(val))) {
-          nextHead.isAdmissionFee = true;
-        }
-        return nextHead;
+        return {
+          ...h,
+          [field]: val,
+          name: i === 0 ? 'Admission Fee' : field === 'name' ? val : h.name,
+          isAdmissionFee: i === 0,
+        };
       });
       return { ...prev, heads: updated };
     });
@@ -193,8 +222,15 @@ const FeeStructureForm = () => {
 
     setSubmitting(true);
     try {
+      const sanitizedHeads = form.heads.map((h, idx) => ({
+        name: idx === 0 ? 'Admission Fee' : String(h.name || '').trim(),
+        amount: parseFloat(h.amount) || 0,
+        frequency: parseInt(h.frequency, 10) || 1,
+        isAdmissionFee: idx === 0,
+      }));
       const payload = {
         ...form,
+        heads: sanitizedHeads,
         academicSessionId: activeSessId,
         totalAnnualFee: calculatedTotal,
       };
@@ -352,73 +388,85 @@ const FeeStructureForm = () => {
 
           <div className="space-y-2">
             {form.heads.map((head, idx) => {
-              const markedAdmission = Boolean(head.isAdmissionFee) || /admission/i.test(head.name || '');
+              const isFixedAdmission = idx === 0;
               return (
-              <div
-                key={idx}
-                className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2"
-              >
-                <div className="grid grid-cols-12 gap-2 items-center">
-                  <div className="col-span-5">
-                    <input
-                      type="text"
-                      required
-                      disabled={isExpired}
-                      placeholder="Fee Name (e.g. Tuition)"
-                      value={head.name}
-                      onChange={(e) => handleHeadChange(idx, 'name', e.target.value)}
-                      className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold disabled:bg-slate-100 disabled:text-slate-500"
-                    />
-                  </div>
-                  <div className="col-span-3">
-                    <input
-                      type="number"
-                      required
-                      disabled={isExpired}
-                      placeholder="Amount ₹"
-                      value={head.amount}
-                      onChange={(e) => handleHeadChange(idx, 'amount', e.target.value)}
-                      className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono font-bold disabled:bg-slate-100 disabled:text-slate-500"
-                    />
-                  </div>
-                  <div className="col-span-3">
-                    <select
-                      disabled={isExpired}
-                      value={head.frequency}
-                      onChange={(e) => handleHeadChange(idx, 'frequency', e.target.value)}
-                      className="w-full px-1.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[10px] font-medium disabled:bg-slate-100 disabled:text-slate-500"
-                    >
-                      <option value="12">Monthly (12x)</option>
-                      <option value="4">Quarterly (4x)</option>
-                      <option value="2">Half-Yr (2x)</option>
-                      <option value="1">One Time (1x)</option>
-                    </select>
-                  </div>
-                  <div className="col-span-1 text-center">
-                    {!isExpired && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveHead(idx)}
-                        className="text-slate-400 hover:text-rose-600 transition-colors p-1"
+                <div
+                  key={idx}
+                  className={`p-2.5 rounded-xl border ${
+                    isFixedAdmission
+                      ? 'bg-emerald-50/60 border-emerald-200'
+                      : 'bg-slate-50 border-slate-200'
+                  }`}
+                >
+                  <div className="grid grid-cols-12 gap-2 items-center">
+                    <div className="col-span-5">
+                      <input
+                        type="text"
+                        required
+                        readOnly={isFixedAdmission}
+                        disabled={isExpired || isFixedAdmission}
+                        placeholder="Fee Name (e.g. Tuition)"
+                        value={isFixedAdmission ? 'Admission Fee' : head.name}
+                        onChange={(e) => handleHeadChange(idx, 'name', e.target.value)}
+                        title={
+                          isFixedAdmission
+                            ? 'Fixed Admission Fee item (name locked, auto-included)'
+                            : undefined
+                        }
+                        className={`w-full px-2 py-1.5 rounded-lg text-xs border ${
+                          isFixedAdmission
+                            ? 'bg-white/90 border-emerald-200 font-extrabold text-emerald-950 cursor-not-allowed'
+                            : 'bg-white border-slate-200 font-semibold disabled:bg-slate-100 disabled:text-slate-500'
+                        }`}
+                      />
+                    </div>
+                    <div className="col-span-3">
+                      <input
+                        type="number"
+                        required
+                        min="0"
+                        disabled={isExpired}
+                        placeholder="Amount ₹"
+                        value={head.amount}
+                        onChange={(e) => handleHeadChange(idx, 'amount', e.target.value)}
+                        className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono font-bold disabled:bg-slate-100 disabled:text-slate-500"
+                      />
+                    </div>
+                    <div className="col-span-3">
+                      <select
+                        disabled={isExpired}
+                        value={head.frequency}
+                        onChange={(e) => handleHeadChange(idx, 'frequency', e.target.value)}
+                        className="w-full px-1.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[10px] font-medium disabled:bg-slate-100 disabled:text-slate-500"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                        <option value="12">Monthly (12x)</option>
+                        <option value="4">Quarterly (4x)</option>
+                        <option value="2">Half-Yr (2x)</option>
+                        <option value="1">One Time (1x)</option>
+                      </select>
+                    </div>
+                    <div className="col-span-1 flex items-center justify-center">
+                      {isFixedAdmission ? (
+                        <span
+                          title="Fixed Admission Fee (cannot be deleted)"
+                          className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200"
+                        >
+                          <Lock className="w-3 h-3" />
+                        </span>
+                      ) : (
+                        !isExpired && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveHead(idx)}
+                            className="text-slate-400 hover:text-rose-600 transition-colors p-1"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )
+                      )}
+                    </div>
                   </div>
                 </div>
-                <label className="flex items-center gap-2 text-[10px] text-slate-600 font-semibold cursor-pointer pl-0.5">
-                  <input
-                    type="checkbox"
-                    disabled={isExpired}
-                    checked={markedAdmission}
-                    onChange={(e) => handleHeadChange(idx, 'isAdmissionFee', e.target.checked)}
-                    className="w-3.5 h-3.5 accent-emerald-600 rounded"
-                  />
-                  <span>
-                    Admission Fee (auto-waived for promoted / old students unless enabled in Fee Setup)
-                  </span>
-                </label>
-              </div>
               );
             })}
           </div>
