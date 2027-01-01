@@ -844,53 +844,13 @@ const Attendance = () => {
                 </button>
 
                 {!isExpired && (
-                  <div>
-                    {!showLeaveBox ? (
-                      <button
-                        type="button"
-                        onClick={() => setShowLeaveBox(true)}
-                        className="w-full py-2 bg-white/10 hover:bg-white/15 text-slate-200 text-[11px] font-bold rounded-xl transition-colors"
-                      >
-                        Not at school? Mark Leave / Absent
-                      </button>
-                    ) : (
-                      <div className="p-2.5 bg-white/10 rounded-2xl space-y-2 border border-white/10">
-                        <input
-                          type="text"
-                          placeholder="Reason (optional)"
-                          value={leaveReason}
-                          onChange={(e) => setLeaveReason(e.target.value)}
-                          className="w-full px-2.5 py-1.5 bg-slate-900/70 border border-white/20 rounded-xl text-xs text-white placeholder-slate-400"
-                        />
-                        <div className="flex gap-1.5">
-                          <button
-                            type="button"
-                            disabled={markingSelf}
-                            onClick={() => handleSelfLeaveOrAbsent('LEAVE')}
-                            className="flex-1 py-1.5 bg-blue-500 hover:bg-blue-600 disabled:opacity-50 text-white text-[11px] font-bold rounded-xl"
-                          >
-                            {markingSelf ? 'Saving...' : 'Mark Leave'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={markingSelf}
-                            onClick={() => handleSelfLeaveOrAbsent('ABSENT')}
-                            className="flex-1 py-1.5 bg-rose-500 hover:bg-rose-600 disabled:opacity-50 text-white text-[11px] font-bold rounded-xl"
-                          >
-                            {markingSelf ? 'Saving...' : 'Mark Absent'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={markingSelf}
-                            onClick={() => setShowLeaveBox(false)}
-                            className="px-2.5 py-1.5 bg-white/10 disabled:opacity-50 text-slate-300 text-[11px] font-bold rounded-xl"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowRequestForm(true)}
+                    className="w-full py-2 bg-white/10 hover:bg-white/15 text-slate-200 text-[11px] font-bold rounded-xl transition-colors"
+                  >
+                    Need Leave / Correction? Request Senior Approval &darr;
+                  </button>
                 )}
               </div>
             )}
