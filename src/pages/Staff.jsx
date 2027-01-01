@@ -64,32 +64,7 @@ const Staff = () => {
       const timer = setTimeout(() => {
         fetchStaff(pagination.page, search);
       }, 250);
-      const isHiddenForPrincipal = (member) => {
-    const memberEmail = (member.email || '').toLowerCase().trim();
-    const myEmail = (user?.email || '').toLowerCase().trim();
-    const isPrincipalRow =
-      member.isPrincipal ||
-      member.employeeCode === 'PRINCIPAL' ||
-      (member.designation || '').toLowerCase().trim() === 'principal';
-    const isSelfRow = member.isSelf || (myEmail && memberEmail && memberEmail === myEmail);
-    return user?.role === 'PRINCIPAL' && (isPrincipalRow || isSelfRow);
-  };
-
-  const isProtectedMember = (member) => {
-    const memberEmail = (member.email || '').toLowerCase().trim();
-    const myEmail = (user?.email || '').toLowerCase().trim();
-    return Boolean(
-      member.isPrincipal ||
-        member.isSelf ||
-        member.employeeCode === 'PRINCIPAL' ||
-        (member.designation || '').toLowerCase().trim() === 'principal' ||
-        (myEmail && memberEmail && memberEmail === myEmail)
-    );
-  };
-
-  const visibleStaff = staff.filter((member) => !isHiddenForPrincipal(member));
-
-  return () => clearTimeout(timer);
+      return () => clearTimeout(timer);
     } else {
       fetchApplications();
     }
@@ -170,17 +145,6 @@ const Staff = () => {
     }
   };
 
-  const isHiddenForPrincipal = (member) => {
-    const memberEmail = (member.email || '').toLowerCase().trim();
-    const myEmail = (user?.email || '').toLowerCase().trim();
-    const isPrincipalRow =
-      member.isPrincipal ||
-      member.employeeCode === 'PRINCIPAL' ||
-      (member.designation || '').toLowerCase().trim() === 'principal';
-    const isSelfRow = member.isSelf || (myEmail && memberEmail && memberEmail === myEmail);
-    return user?.role === 'PRINCIPAL' && (isPrincipalRow || isSelfRow);
-  };
-
   const isProtectedMember = (member) => {
     const memberEmail = (member.email || '').toLowerCase().trim();
     const myEmail = (user?.email || '').toLowerCase().trim();
@@ -193,7 +157,13 @@ const Staff = () => {
     );
   };
 
-  const visibleStaff = staff.filter((member) => !isHiddenForPrincipal(member));
+  const isSelfMember = (member) => {
+    const memberEmail = (member.email || '').toLowerCase().trim();
+    const myEmail = (user?.email || '').toLowerCase().trim();
+    return Boolean(member.isSelf || (myEmail && memberEmail && memberEmail === myEmail));
+  };
+
+  const visibleStaff = staff;
 
   return (
     <div className="p-4 space-y-4 pb-36 max-w-full">
@@ -321,9 +291,16 @@ const Staff = () => {
                       {member.name?.charAt(0)}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h3 className="text-sm font-extrabold text-slate-900 leading-tight truncate">
-                        {member.name}
-                      </h3>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <h3 className="text-sm font-extrabold text-slate-900 leading-tight truncate">
+                          {member.name}
+                        </h3>
+                        {isSelfMember(member) && (
+                          <span className="text-[9px] font-black uppercase px-1.5 py-0.2 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200 flex-shrink-0">
+                            Self
+                          </span>
+                        )}
+                      </div>
                       <div className="flex items-center gap-1.5 mt-0.5">
                         <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">
                           {member.designation}

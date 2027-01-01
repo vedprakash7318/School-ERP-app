@@ -211,7 +211,7 @@ const AssignSubject = () => {
               <option value="">-- Choose Faculty Teacher --</option>
               {staffList.map((st) => (
                 <option key={st.id || st._id} value={st.id || st._id}>
-                  👨‍🏫 {st.name} ({st.designation})
+                  👨‍🏫 {st.name} ({st.designation}{st.isSelf ? ' • Self' : ''})
                 </option>
               ))}
             </select>
