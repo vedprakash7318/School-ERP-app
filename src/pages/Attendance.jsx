@@ -33,6 +33,11 @@ import {
   X,
   Save,
   Search,
+  MessageSquarePlus,
+  Send,
+  Check,
+  XCircle,
+  FileText,
 } from 'lucide-react';
 import api from '../services/api';
 import { InlineLoader } from '../components/SkeletonLoader';
@@ -87,8 +92,13 @@ const Attendance = () => {
 
   const canConfigureLocation = ['SUPER_ADMIN', 'SCHOOL_ADMIN'].includes(user?.role);
 
-  const canUpdateAttendance = ['SUPER_ADMIN', 'SCHOOL_ADMIN'].includes(user?.role);
+  const canUpdateAttendance =
+    ['SUPER_ADMIN', 'SCHOOL_ADMIN'].includes(user?.role) ||
+    (user?.role === 'PRINCIPAL' &&
+      user?.permissions?.attendance !== 'NONE' &&
+      user?.permissions?.attendance !== 'READ');
 
+  const isAdminOwner = ['SUPER_ADMIN', 'SCHOOL_ADMIN'].includes(user?.role);
   const hasSelfAttendance = ['STAFF', 'TEACHER', 'PRINCIPAL'].includes(user?.role);
 
   const [activeTab, setActiveTab] = useState(
@@ -104,6 +114,26 @@ const Attendance = () => {
   const [showLeaveBox, setShowLeaveBox] = useState(false);
   const [leaveReason, setLeaveReason] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+
+  // Attendance Request System State (Self Submit + Admin/Principal Queue)
+  const [myRequests, setMyRequests] = useState([]);
+  const [loadingMyRequests, setLoadingMyRequests] = useState(false);
+  const [showRequestForm, setShowRequestForm] = useState(false);
+  const [reqForm, setReqForm] = useState({
+    date: getTodayISTClient(),
+    requestedStatus: 'PRESENT',
+    note: '',
+  });
+  const [submittingRequest, setSubmittingRequest] = useState(false);
+
+  const [adminRequests, setAdminRequests] = useState([]);
+  const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
+  const [loadingRequests, setLoadingRequests] = useState(false);
+  const [requestStatusFilter, setRequestStatusFilter] = useState('PENDING');
+  const [requestSearch, setRequestSearch] = useState('');
+  const [reviewSelections, setReviewSelections] = useState({});
+  const [reviewNotes, setReviewNotes] = useState({});
+  const [reviewingRequestId, setReviewingRequestId] = useState(null);
 
   // Admin Daily Register State
   const [selectedDate, setSelectedDate] = useState(getTodayISTClient);
@@ -198,18 +228,63 @@ const Attendance = () => {
     }
   }, [canManage, selectedDate, selectedPersonKey]);
 
+  const loadMyRequests = useCallback(async () => {
+    if (!hasSelfAttendance) return;
+    setLoadingMyRequests(true);
+    try {
+      const res = await api.get('/school-admin/attendance/requests', {
+        params: { scope: 'mine', status: 'ALL' },
+      });
+      if (res.data.success) {
+        setMyRequests(res.data.data || []);
+      }
+    } catch {
+      setMyRequests([]);
+    } finally {
+      setLoadingMyRequests(false);
+    }
+  }, [hasSelfAttendance]);
+
+  const loadAdminRequests = useCallback(
+    async (statusOverride) => {
+      if (!canManage) return;
+      setLoadingRequests(true);
+      try {
+        const res = await api.get('/school-admin/attendance/requests', {
+          params: { status: statusOverride || requestStatusFilter },
+        });
+        if (res.data.success) {
+          setAdminRequests(res.data.data || []);
+          setPendingRequestsCount(res.data.pendingCount ?? 0);
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoadingRequests(false);
+      }
+    },
+    [canManage, requestStatusFilter]
+  );
+
   useEffect(() => {
     loadConfig();
     if (hasSelfAttendance) {
       loadSelfOverview();
+      loadMyRequests();
     }
-  }, [loadConfig, loadSelfOverview, hasSelfAttendance]);
+    if (canManage) {
+      loadAdminRequests('PENDING');
+    }
+  }, [loadConfig, loadSelfOverview, loadMyRequests, hasSelfAttendance, canManage]);
 
   useEffect(() => {
     if (canManage && (activeTab === 'daily' || activeTab === 'calendar')) {
       loadDailyRegister();
     }
-  }, [canManage, activeTab, loadDailyRegister]);
+    if (canManage && activeTab === 'requests') {
+      loadAdminRequests(requestStatusFilter);
+    }
+  }, [canManage, activeTab, loadDailyRegister, loadAdminRequests, requestStatusFilter]);
 
   // Self Check-In / Check-Out (GPS)
   const handleGeoAction = async (action) => {
@@ -419,6 +494,70 @@ const Attendance = () => {
     }
   };
 
+  const handleSubmitRequest = async (e) => {
+    e.preventDefault();
+    if (isExpired) {
+      toast.lock('Subscription expired. Submitting attendance requests is locked.');
+      return;
+    }
+    if (!reqForm.note.trim()) {
+      toast.error('Please write a note explaining your attendance request.');
+      return;
+    }
+    setSubmittingRequest(true);
+    try {
+      const res = await api.post('/school-admin/attendance/requests', {
+        date: reqForm.date,
+        requestedStatus: reqForm.requestedStatus,
+        note: reqForm.note.trim(),
+      });
+      if (res.data.success) {
+        toast.success(res.data.message);
+        setReqForm((prev) => ({ ...prev, note: '' }));
+        setShowRequestForm(false);
+        await loadMyRequests();
+        if (canManage) {
+          await loadAdminRequests(requestStatusFilter);
+        }
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to send attendance request');
+    } finally {
+      setSubmittingRequest(false);
+    }
+  };
+
+  const handleReviewRequest = async (reqItem, decision) => {
+    if (isExpired) {
+      toast.lock('Subscription expired. Reviewing requests is locked.');
+      return;
+    }
+    const reqId = reqItem.id || reqItem._id;
+    const chosenStatus = reviewSelections[reqId] || reqItem.requestedStatus;
+    const chosenNote = reviewNotes[reqId] || '';
+    setReviewingRequestId(reqId);
+    try {
+      const res = await api.post(`/school-admin/attendance/requests/${reqId}/review`, {
+        decision,
+        markStatus: decision === 'APPROVE' ? chosenStatus : undefined,
+        reviewNote: chosenNote,
+      });
+      if (res.data.success) {
+        toast.success(res.data.message);
+        setRefreshKey((k) => k + 1);
+        await Promise.all([
+          loadAdminRequests(requestStatusFilter),
+          loadDailyRegister(),
+          hasSelfAttendance ? loadMyRequests() : Promise.resolve(),
+        ]);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to review request');
+    } finally {
+      setReviewingRequestId(null);
+    }
+  };
+
   const handleCheckOutAll = async () => {
     if (isExpired) {
       toast.lock('Subscription expired. Check-Out All is locked.');
@@ -505,6 +644,22 @@ const Attendance = () => {
             }`}
           >
             Daily Register
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('requests')}
+            className={`flex-1 py-2 px-2.5 rounded-xl whitespace-nowrap transition-all inline-flex items-center justify-center gap-1 ${
+              activeTab === 'requests'
+                ? 'bg-white text-emerald-800 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <span>Requests</span>
+            {pendingRequestsCount > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[9px] font-black">
+                {pendingRequestsCount}
+              </span>
+            )}
           </button>
           <button
             type="button"
@@ -728,6 +883,145 @@ const Attendance = () => {
             )}
           </div>
 
+          {/* Attendance Request System (Teacher / Staff / Principal -> Request Any Date with Note) */}
+          <div className="bg-white rounded-3xl border border-slate-200 p-4 shadow-xs space-y-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center justify-center flex-shrink-0">
+                  <MessageSquarePlus className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-xs font-black text-slate-900">
+                    Attendance Request
+                  </h3>
+                  <p className="text-[10px] text-slate-500 truncate">
+                    Request Present, Half Day, Leave or Absent for any date
+                  </p>
+                </div>
+              </div>
+              {!isExpired && (
+                <button
+                  type="button"
+                  onClick={() => setShowRequestForm((v) => !v)}
+                  className="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-[11px] flex-shrink-0"
+                >
+                  {showRequestForm ? 'Close' : '+ New Request'}
+                </button>
+              )}
+            </div>
+
+            {showRequestForm && (
+              <form
+                onSubmit={handleSubmitRequest}
+                className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2.5"
+              >
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600 mb-1">
+                      Select Date *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={reqForm.date}
+                      onChange={(e) => setReqForm({ ...reqForm, date: e.target.value })}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl font-bold text-slate-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600 mb-1">
+                      Request Type *
+                    </label>
+                    <select
+                      value={reqForm.requestedStatus}
+                      onChange={(e) => setReqForm({ ...reqForm, requestedStatus: e.target.value })}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl font-bold text-slate-800"
+                    >
+                      <option value="PRESENT">Present</option>
+                      <option value="HALF_DAY">Half Day</option>
+                      <option value="LEAVE">Leave</option>
+                      <option value="ABSENT">Absent</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 mb-1">
+                    Note / Reason *
+                  </label>
+                  <textarea
+                    rows={2}
+                    required
+                    placeholder="Write reason (e.g. Was in school all day, GPS did not verify / On medical leave)"
+                    value={reqForm.note}
+                    onChange={(e) => setReqForm({ ...reqForm, note: e.target.value })}
+                    className="w-full px-2.5 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submittingRequest}
+                  className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-black rounded-xl flex items-center justify-center gap-1.5 shadow-xs"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{submittingRequest ? 'Sending Request...' : 'Submit Attendance Request'}</span>
+                </button>
+              </form>
+            )}
+
+            {/* My Submitted Requests History */}
+            {loadingMyRequests ? (
+              <p className="text-[11px] text-slate-400">Loading your requests...</p>
+            ) : myRequests.length === 0 ? (
+              <p className="text-[11px] text-slate-400">
+                No attendance requests submitted yet.
+              </p>
+            ) : (
+              <div className="space-y-2 max-h-60 overflow-y-auto">
+                {myRequests.map((r) => (
+                  <div
+                    key={r.id || r._id}
+                    className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-mono font-black text-slate-800">{r.date}</span>
+                        <span
+                          className={`text-[9px] font-black px-2 py-0.5 rounded-full border ${statusBadgeStyle(
+                            r.requestedStatus
+                          )}`}
+                        >
+                          Req: {r.requestedStatus.replace('_', ' ')}
+                        </span>
+                      </div>
+                      <span
+                        className={`text-[9px] font-black px-2 py-0.5 rounded-full border ${
+                          r.status === 'APPROVED'
+                            ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                            : r.status === 'REJECTED'
+                            ? 'bg-rose-100 text-rose-800 border-rose-200'
+                            : 'bg-amber-100 text-amber-800 border-amber-200'
+                        }`}
+                      >
+                        {r.status === 'APPROVED' && r.approvedStatus
+                          ? `APPROVED (${r.approvedStatus.replace('_', ' ')})`
+                          : r.status}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-700">{r.note}</p>
+                    {r.reviewedByName && (
+                      <p className="text-[10px] text-slate-500">
+                        Reviewed by <strong>{r.reviewedByName}</strong>
+                        {r.reviewNote ? ` • "${r.reviewNote}"` : ''}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <MonthlyAttendanceCalendar isExpired={isExpired} refreshTrigger={refreshKey} />
         </div>
       )}
@@ -928,16 +1222,21 @@ const Attendance = () => {
                           {s.status.replace('_', ' ')}
                         </span>
 
-                        {canUpdateAttendance && (
+                        {s.canMarkRow && (
                           <button
                             type="button"
                             onClick={() => openEditModal(s)}
-                            title="Update Attendance / View History"
-                            className="w-8 h-8 rounded-xl bg-slate-50 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border border-slate-200 flex items-center justify-center relative"
+                            title="Mark / Update Attendance & Audit History"
+                            className={`px-2.5 py-1.5 rounded-xl border text-[10px] font-extrabold flex items-center gap-1 relative ${
+                              s.status === 'NOT_MARKED'
+                                ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'
+                                : 'bg-slate-50 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border-slate-200'
+                            }`}
                           >
-                            <Edit2 className="w-3.5 h-3.5" />
+                            <Edit2 className="w-3 h-3" />
+                            <span>{s.status === 'NOT_MARKED' ? 'Mark' : 'Edit'}</span>
                             {historyCount > 0 && (
-                              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-indigo-600 text-white text-[9px] font-black flex items-center justify-center">
+                              <span className="ml-0.5 px-1 rounded-full bg-indigo-600 text-white text-[9px] font-black">
                                 {historyCount}
                               </span>
                             )}
@@ -945,6 +1244,28 @@ const Attendance = () => {
                         )}
                       </div>
                     </div>
+
+                    {s.pendingRequest && (
+                      <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2 text-[10px]">
+                        <div className="min-w-0">
+                          <span className="font-black text-amber-900 block">
+                            Request: {s.pendingRequest.requestedStatus.replace('_', ' ')}
+                          </span>
+                          <span className="text-amber-800 truncate block">
+                            "{s.pendingRequest.note}"
+                          </span>
+                        </div>
+                        {s.canMarkRow && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('requests')}
+                            className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold flex-shrink-0"
+                          >
+                            Review
+                          </button>
+                        )}
+                      </div>
+                    )}
 
                     <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 text-[10px]">
                       <span className="text-slate-500 flex items-center gap-1">
@@ -960,7 +1281,7 @@ const Attendance = () => {
                           : 'Waiting for self check-in'}
                       </span>
 
-                      {canUpdateAttendance && s.hasRegisteredDevice ? (
+                      {isAdminOwner && s.hasRegisteredDevice ? (
                         <button
                           type="button"
                           disabled={resettingDeviceKey === s.personKey}
@@ -981,6 +1302,211 @@ const Attendance = () => {
               })
             )}
           </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* ADMIN / PRINCIPAL: ATTENDANCE REQUESTS QUEUE                          */}
+      {/* ===================================================================== */}
+      {canManage && activeTab === 'requests' && (
+        <div className="space-y-3 text-xs">
+          <div className="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <FileText className="w-4 h-4 text-indigo-600" />
+                <span className="font-black text-slate-900">Attendance Requests</span>
+              </div>
+              <span className="text-[10px] font-bold text-slate-500">
+                {pendingRequestsCount} Pending
+              </span>
+            </div>
+
+            <div className="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-xl">
+              {['PENDING', 'APPROVED', 'REJECTED', 'ALL'].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setRequestStatusFilter(st)}
+                  className={`py-1.5 rounded-lg text-[10px] font-extrabold transition-all ${
+                    requestStatusFilter === st
+                      ? 'bg-white text-emerald-800 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {st === 'ALL' ? 'All' : st.charAt(0) + st.slice(1).toLowerCase()}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search by teacher name, date or note..."
+                value={requestSearch}
+                onChange={(e) => setRequestSearch(e.target.value)}
+                className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+              />
+            </div>
+          </div>
+
+          {loadingRequests ? (
+            <InlineLoader label="Loading attendance requests..." compact />
+          ) : adminRequests.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-400">
+              No {requestStatusFilter === 'ALL' ? '' : requestStatusFilter.toLowerCase()} attendance requests found.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {adminRequests
+                .filter((r) => {
+                  if (!requestSearch.trim()) return true;
+                  const q = requestSearch.toLowerCase();
+                  return (
+                    r.personName?.toLowerCase().includes(q) ||
+                    r.note?.toLowerCase().includes(q) ||
+                    r.date?.includes(q) ||
+                    r.personRole?.toLowerCase().includes(q)
+                  );
+                })
+                .map((r) => {
+                  const rid = r.id || r._id;
+                  const chosenStatus = reviewSelections[rid] || r.requestedStatus;
+                  const isBusy = reviewingRequestId === rid;
+                  return (
+                    <div
+                      key={rid}
+                      className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs space-y-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <h4 className="text-xs font-black text-slate-900">{r.personName}</h4>
+                            <span className="text-[9px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
+                              {r.personRole}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 mt-1">
+                            <span className="text-[11px] font-mono font-bold text-slate-700">
+                              Date: {r.date}
+                            </span>
+                            <span
+                              className={`text-[9px] font-black px-2 py-0.5 rounded-full border ${statusBadgeStyle(
+                                r.requestedStatus
+                              )}`}
+                            >
+                              Requested: {r.requestedStatus.replace('_', ' ')}
+                            </span>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`text-[9px] font-black px-2 py-0.5 rounded-full border flex-shrink-0 ${
+                            r.status === 'APPROVED'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : r.status === 'REJECTED'
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                          }`}
+                        >
+                          {r.status}
+                        </span>
+                      </div>
+
+                      <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-700">
+                        <span className="text-[9px] font-bold uppercase text-slate-400 block mb-0.5">
+                          Teacher / Staff Note
+                        </span>
+                        <p className="font-medium">{r.note}</p>
+                      </div>
+
+                      {r.status === 'PENDING' && r.canReview && !isExpired ? (
+                        <div className="space-y-2 pt-1 border-t border-slate-100">
+                          <div>
+                            <span className="text-[10px] font-bold text-slate-600 block mb-1">
+                              Mark Attendance On Behalf Of Request:
+                            </span>
+                            <div className="grid grid-cols-4 gap-1">
+                              {['PRESENT', 'HALF_DAY', 'LEAVE', 'ABSENT'].map((st) => (
+                                <button
+                                  key={st}
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() =>
+                                    setReviewSelections((prev) => ({ ...prev, [rid]: st }))
+                                  }
+                                  className={`py-1.5 px-1 rounded-lg border text-[10px] font-extrabold transition-all ${
+                                    chosenStatus === st
+                                      ? 'bg-slate-900 text-white border-slate-900'
+                                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                                  }`}
+                                >
+                                  {st === 'HALF_DAY' ? 'Half Day' : st.charAt(0) + st.slice(1).toLowerCase()}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <input
+                            type="text"
+                            disabled={isBusy}
+                            placeholder="Approval / rejection note (optional)"
+                            value={reviewNotes[rid] || ''}
+                            onChange={(e) =>
+                              setReviewNotes((prev) => ({ ...prev, [rid]: e.target.value }))
+                            }
+                            className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-[11px]"
+                          />
+
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleReviewRequest(r, 'APPROVE')}
+                              className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-extrabold rounded-xl flex items-center justify-center gap-1"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>
+                                {isBusy
+                                  ? 'Saving...'
+                                  : `Approve & Mark ${chosenStatus.replace('_', ' ')}`}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleReviewRequest(r, 'REJECT')}
+                              className="px-3 py-2 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 text-rose-700 border border-rose-200 font-extrabold rounded-xl flex items-center justify-center gap-1"
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                              <span>Reject</span>
+                            </button>
+                          </div>
+                        </div>
+                      ) : r.status === 'PENDING' && !r.canReview ? (
+                        <p className="text-[10px] font-semibold text-amber-700">
+                          Awaiting School Owner review.
+                        </p>
+                      ) : (
+                        <div className="pt-1 border-t border-slate-100 text-[10px] text-slate-500 flex items-center justify-between flex-wrap gap-1">
+                          <span>
+                            {r.status === 'APPROVED' && r.approvedStatus
+                              ? `Marked ${r.approvedStatus.replace('_', ' ')} by ${r.reviewedByName || 'Admin'}`
+                              : `Rejected by ${r.reviewedByName || 'Admin'}`}
+                            {r.reviewNote ? ` • "${r.reviewNote}"` : ''}
+                          </span>
+                          {r.reviewedAt && (
+                            <span className="font-mono text-slate-400">
+                              {new Date(r.reviewedAt).toLocaleDateString('en-IN')}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+            </div>
+          )}
         </div>
       )}
 
@@ -1309,7 +1835,7 @@ const Attendance = () => {
             <form onSubmit={handleSaveEdit} className="space-y-3">
               <div>
                 <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1.5">
-                  Update Status (Admin Only)
+                  Mark / Update Attendance
                 </label>
                 <div className="grid grid-cols-2 gap-1.5">
                   {['PRESENT', 'HALF_DAY', 'LEAVE', 'ABSENT'].map((st) => (
