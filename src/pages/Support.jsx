@@ -28,13 +28,6 @@ const STATUS_BADGE = {
   CLOSED: 'bg-slate-100 text-slate-600 border-slate-200',
 };
 
-const PRIORITY_BADGE = {
-  LOW: 'bg-slate-100 text-slate-600 border-slate-200',
-  MEDIUM: 'bg-blue-50 text-blue-700 border-blue-200',
-  HIGH: 'bg-amber-50 text-amber-800 border-amber-200',
-  URGENT: 'bg-rose-50 text-rose-700 border-rose-200',
-};
-
 const Support = () => {
   const goBack = useSmartBack('/');
   const { user } = useAuth();
@@ -54,10 +47,7 @@ const Support = () => {
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     type: 'TICKET',
-    category: 'GENERAL',
-    priority: 'MEDIUM',
-    subject: '',
-    description: '',
+    message: '',
   });
 
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -93,21 +83,21 @@ const Support = () => {
 
   const handleCreate = async (e) => {
     e.preventDefault();
-    if (!form.subject.trim() || !form.description.trim()) {
-      toast.error('Please enter both subject and details.');
+    if (!form.message.trim()) {
+      toast.error('Please write your message first.');
       return;
     }
     setSubmitting(true);
     try {
-      const res = await api.post('/school-admin/support/tickets', form);
+      const res = await api.post('/school-admin/support/tickets', {
+        type: form.type,
+        message: form.message.trim(),
+      });
       if (res.data.success) {
         toast.success(res.data.message);
         setForm({
           type: 'TICKET',
-          category: 'GENERAL',
-          priority: 'MEDIUM',
-          subject: '',
-          description: '',
+          message: '',
         });
         setShowForm(false);
         await loadSupportData();
@@ -326,66 +316,20 @@ const Support = () => {
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-[10px] font-bold text-slate-600 mb-1">Category</label>
-              <select
-                value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
-                className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800"
-              >
-                <option value="GENERAL">General Help</option>
-                <option value="FEES">Fees &amp; Receipts</option>
-                <option value="STUDENTS">Students &amp; Admission</option>
-                <option value="ATTENDANCE">Attendance &amp; GPS</option>
-                <option value="SUBSCRIPTION">Subscription &amp; Plan</option>
-                <option value="TECHNICAL">Technical Issue</option>
-                <option value="OTHER">Other</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-[10px] font-bold text-slate-600 mb-1">Priority</label>
-              <select
-                value={form.priority}
-                onChange={(e) => setForm({ ...form, priority: e.target.value })}
-                className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800"
-              >
-                <option value="LOW">Low</option>
-                <option value="MEDIUM">Medium</option>
-                <option value="HIGH">High</option>
-                <option value="URGENT">Urgent</option>
-              </select>
-            </div>
-          </div>
-
           <div>
             <label className="block text-[10px] font-bold text-slate-600 mb-1">
-              Subject / Title *
+              {form.type === 'QUESTION' ? 'Your Question *' : 'Your Message *'}
             </label>
-            <input
-              type="text"
+            <textarea
+              rows={4}
               required
               placeholder={
                 form.type === 'QUESTION'
-                  ? 'e.g. How to set fee installment for new admission?'
-                  : 'e.g. Need help with license renewal or receipt issue'
+                  ? 'Write your question here...'
+                  : 'Write your issue or message here...'
               }
-              value={form.subject}
-              onChange={(e) => setForm({ ...form, subject: e.target.value })}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[10px] font-bold text-slate-600 mb-1">
-              {form.type === 'QUESTION' ? 'Your Question *' : 'Describe Your Issue *'}
-            </label>
-            <textarea
-              rows={3}
-              required
-              placeholder="Write full details so Super Admin support can resolve this quickly..."
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              value={form.message}
+              onChange={(e) => setForm({ ...form, message: e.target.value })}
               className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800"
             />
           </div>
@@ -452,7 +396,7 @@ const Support = () => {
           <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="Search ticket #, subject or details..."
+            placeholder="Search ticket # or message..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs"
@@ -501,13 +445,6 @@ const Support = () => {
                       >
                         {t.type}
                       </span>
-                      <span
-                        className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full border ${
-                          PRIORITY_BADGE[t.priority] || PRIORITY_BADGE.MEDIUM
-                        }`}
-                      >
-                        {t.priority}
-                      </span>
                     </div>
 
                     <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -526,10 +463,12 @@ const Support = () => {
                     </div>
                   </div>
 
-                  <h4 className="text-xs font-extrabold text-slate-900">{t.subject}</h4>
+                  <h4 className="text-xs font-extrabold text-slate-900 line-clamp-2">
+                    {t.description || t.subject}
+                  </h4>
                   <div className="flex items-center justify-between text-[10px] text-slate-500">
                     <span>
-                      By <strong>{t.createdByName}</strong> ({roleLabel(t.createdByRole)}) • {t.category}
+                      By <strong>{t.createdByName}</strong> ({roleLabel(t.createdByRole)})
                     </span>
                     <span className="font-mono">
                       {(t.messages || []).length} {(t.messages || []).length === 1 ? 'reply' : 'replies'}
