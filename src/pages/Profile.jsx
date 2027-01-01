@@ -69,6 +69,7 @@ const Profile = () => {
   const cachedUsers = getCached('profile-users');
   const cachedFees = getCached('profile-fees');
   const cachedStats = getCached('profile-stats');
+  const cachedSessions = getCached('sessions');
   const [loading, setLoading] = useState(!cachedSchool);
   const [school, setSchool] = useState(cachedSchool);
   const [schoolUsers, setSchoolUsers] = useState(cachedUsers || []);
@@ -84,7 +85,12 @@ const Profile = () => {
 
   // Fee Structures & Policies state (Accessible directly in Profile)
   const [feeStructures, setFeeStructures] = useState(cachedFees?.list || []);
-  const [activeSession, setActiveSession] = useState(cachedFees?.activeSession || null);
+  const [activeSession, setActiveSession] = useState(
+    (Array.isArray(cachedSessions) ? cachedSessions.find((s) => s.isActive) : null) ||
+      cachedFees?.activeSession ||
+      null
+  );
+  const [sessionsList, setSessionsList] = useState(cachedSessions || []);
   const [loadingFeeStructures, setLoadingFeeStructures] = useState(false);
 
   // Student metrics state (Accessible directly in Profile)
@@ -265,8 +271,20 @@ const Profile = () => {
             const list = feeStructRes.data.data || [];
             const sess = feeStructRes.data.activeSession || null;
             setFeeStructures(list);
-            setActiveSession(sess);
+            setActiveSession((prev) => sess || prev);
             setCached('profile-fees', { list, activeSession: sess });
+          }
+        })
+        .catch(() => {});
+
+      api.get('/school-admin/sessions')
+        .then((sessionsRes) => {
+          if (sessionsRes.data.success) {
+            const list = sessionsRes.data.data || [];
+            setSessionsList(list);
+            setCached('sessions', list);
+            const active = list.find((s) => s.isActive) || null;
+            if (active) setActiveSession(active);
           }
         })
         .catch(() => {});
@@ -275,6 +293,9 @@ const Profile = () => {
         .then((dashRes) => {
           if (dashRes.data.success) {
             setCached('dashboard', dashRes.data.data);
+            if (dashRes.data.data.activeSession) {
+              setActiveSession((prev) => prev || dashRes.data.data.activeSession);
+            }
             const stats = {
               totalStudents: dashRes.data.data.totalStudents || 0,
               pendingCount: dashRes.data.data.pendingAdmissions || 0,
@@ -684,6 +705,9 @@ const Profile = () => {
 
   const principal = schoolUsers.find((u) => u.role === 'PRINCIPAL') || null;
   const owners = schoolUsers.filter((u) => u.role === 'SCHOOL_ADMIN');
+  const resolvedActiveSession =
+    (Array.isArray(sessionsList) ? sessionsList.find((s) => s.isActive) : null) ||
+    activeSession;
   const subscription = school?.subscriptions?.[0] || user?.subscription;
   const isSubscriptionDatePast = subscription?.endDate
     ? new Date(subscription.endDate) < new Date()
@@ -742,6 +766,20 @@ const Profile = () => {
           subtitle: 'School branding, logo, code & campus info',
           icon: School,
           color: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        },
+        {
+          id: 'sessions',
+          title: 'Academic Sessions',
+          subtitle: resolvedActiveSession
+            ? `Active: ${resolvedActiveSession.name} • Manage academic years`
+            : 'Create & activate academic year cycle',
+          icon: Calendar,
+          color: 'bg-sky-50 text-sky-700 border-sky-200',
+          badge: resolvedActiveSession?.name || 'Setup Needed',
+          badgeColor: resolvedActiveSession
+            ? 'bg-emerald-100 text-emerald-800'
+            : 'bg-amber-100 text-amber-800',
+          to: '/sessions',
         },
         {
           id: 'fee-setup',
@@ -889,7 +927,11 @@ const Profile = () => {
             {options.map((opt) => (
               <button
                 key={opt.id}
-                onClick={() => (opt.to ? navigate(opt.to) : setCurrentView(opt.id))}
+                onClick={() =>
+                  opt.to
+                    ? navigate(opt.to, { state: { from: '/profile' } })
+                    : setCurrentView(opt.id)
+                }
                 className={`px-3 py-1.5 text-[11px] font-bold rounded-lg whitespace-nowrap transition-all flex-shrink-0 ${
                   currentView === opt.id
                     ? 'bg-white text-emerald-800 font-extrabold shadow-xs'
@@ -914,7 +956,11 @@ const Profile = () => {
               return (
                 <button
                   key={opt.id}
-                  onClick={() => (opt.to ? navigate(opt.to) : setCurrentView(opt.id))}
+                  onClick={() =>
+                    opt.to
+                      ? navigate(opt.to, { state: { from: '/profile' } })
+                      : setCurrentView(opt.id)
+                  }
                   className="w-full p-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/80 active:bg-slate-100/70 transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">

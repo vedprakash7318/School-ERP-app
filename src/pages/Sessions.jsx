@@ -3,8 +3,10 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
 import { InlineLoader, SyncBadge } from '../components/SkeletonLoader';
-import { getCached, setCached } from '../utils/fastCache';
+import { getCached, setCached, clearFastCache } from '../utils/fastCache';
+import { useSmartBack } from '../utils/navigation';
 import {
+  ArrowLeft,
   Calendar,
   Plus,
   CheckCircle2,
@@ -17,6 +19,7 @@ import {
 import { Link } from 'react-router-dom';
 
 const Sessions = () => {
+  const goBack = useSmartBack('/');
   const { user, isExpired: authExpired } = useAuth();
   const { toast } = useToast();
   const sub = user?.subscription;
@@ -65,6 +68,8 @@ const Sessions = () => {
     try {
       const res = await api.patch(`/school-admin/sessions/${session.id}/activate`);
       if (res.data.success) {
+        clearFastCache();
+        toast.success(`Active session switched to ${session.name}`);
         fetchSessions();
       }
     } catch (err) {
@@ -85,6 +90,8 @@ const Sessions = () => {
     try {
       const res = await api.delete(`/school-admin/sessions/${id}`);
       if (res.data.success) {
+        clearFastCache();
+        toast.success('Academic session deleted');
         fetchSessions();
       }
     } catch (err) {
@@ -96,6 +103,20 @@ const Sessions = () => {
 
   return (
     <div className="p-4 space-y-4 pb-36 max-w-full">
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => goBack('/')}
+          className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-xs active:scale-95 transition-transform"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back</span>
+        </button>
+        <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200">
+          Academic Years
+        </span>
+      </div>
+
       {/* Top Header */}
       <div className="flex items-center justify-between">
         <div>

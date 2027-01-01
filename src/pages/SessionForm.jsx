@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import { clearFastCache } from '../utils/fastCache';
 import { useSmartBack } from '../utils/navigation';
 import {
   ArrowLeft,
@@ -45,6 +46,7 @@ const SessionForm = () => {
     try {
       const res = await api.post('/school-admin/sessions', form);
       if (res.data.success) {
+        clearFastCache();
         goBack('/sessions', { replace: true });
       }
     } catch (err) {
