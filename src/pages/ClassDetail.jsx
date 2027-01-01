@@ -533,10 +533,10 @@ const ClassDetail = () => {
             Fee structures configured for base grade <strong className="text-slate-900">"{classData.name}"</strong> apply automatically to every student in section {classData.section}.
           </p>
           <Link
-            to="/fee-structure"
+            to="/profile?tab=fee-setup"
             className="block text-center py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl text-xs shadow-md shadow-emerald-600/30 active:scale-98 transition-transform"
           >
-            Configure Fee Structure for {classData.name}
+            Set Fee for {classData.name}
           </Link>
         </div>
       )}

@@ -2158,9 +2158,9 @@ const Profile = () => {
           <div className="bg-gradient-to-r from-teal-800 to-emerald-900 text-white rounded-2xl p-4 shadow-xs flex items-center justify-between">
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-teal-300 bg-white/10 px-2 py-0.5 rounded-md inline-block">
-                Fee Configuration
+                Fee Setup
               </span>
-              <h3 className="text-sm font-black mt-1">Class Fee Structures</h3>
+              <h3 className="text-sm font-black mt-1">Class Fees</h3>
               <p className="text-[10px] text-teal-100/90 mt-0.5">
                 Session: <strong className="text-white">{activeSession?.name || 'Current Academic Session'}</strong>
               </p>
@@ -2168,7 +2168,7 @@ const Profile = () => {
             {isExpired ? (
               <button
                 type="button"
-                onClick={() => toast.lock('Subscription expired. Adding fee structures is disabled.')}
+                onClick={() => toast.lock('Subscription expired. Adding class fees is disabled.')}
                 className="px-3 py-2 bg-white/20 text-white/70 font-extrabold text-xs rounded-xl flex items-center gap-1 flex-shrink-0 cursor-not-allowed"
               >
                 <Lock className="w-3.5 h-3.5" />
@@ -2180,7 +2180,7 @@ const Profile = () => {
                 className="px-3 py-2 bg-white text-teal-900 font-extrabold text-xs rounded-xl shadow-xs active:scale-95 transition-transform flex items-center gap-1 flex-shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>New Structure</span>
+                <span>Add Class Fee</span>
               </Link>
             )}
           </div>

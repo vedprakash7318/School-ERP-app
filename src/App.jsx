@@ -35,7 +35,6 @@ import StaffProfile from './pages/StaffProfile';
 import Fees from './pages/Fees';
 import FeeCollection from './pages/FeeCollection';
 import FeeReceipt from './pages/FeeReceipt';
-import FeeStructure from './pages/FeeStructure';
 import FeeStructureForm from './pages/FeeStructureForm';
 import PaymentMethods from './pages/PaymentMethods';
 
@@ -114,7 +113,7 @@ const App = () => {
             <Route path="/fees" element={<Fees />} />
             <Route path="/fees/collect" element={<FeeCollection />} />
             <Route path="/fees/receipt/:id" element={<FeeReceipt />} />
-            <Route path="/fee-structure" element={<FeeStructure />} />
+            <Route path="/fee-structure" element={<Navigate to="/profile?tab=fee-setup" replace />} />
             <Route path="/fee-structure/new" element={<FeeStructureForm />} />
             <Route path="/fee-structure/:id/edit" element={<FeeStructureForm />} />
             <Route path="/fees/payment-methods" element={<PaymentMethods />} />

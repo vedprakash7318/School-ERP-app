@@ -44,7 +44,7 @@ const FeeStructureForm = () => {
   const isExpired = !user?.isSubscriptionActive;
 
   const { id } = useParams();
-  const goBack = useSmartBack('/fee-structure');
+  const goBack = useSmartBack('/profile?tab=fee-setup');
   const isEditing = Boolean(id && id !== 'undefined');
 
   const cachedSessions = getCached('sessions');
@@ -242,7 +242,7 @@ const FeeStructureForm = () => {
       }
 
       clearFastCache();
-      goBack('/fee-structure', { replace: true });
+      goBack('/profile?tab=fee-setup', { replace: true });
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Failed to save fee structure.');
     } finally {
@@ -277,7 +277,7 @@ const FeeStructureForm = () => {
       <div className="flex items-center justify-between pt-1">
         <button
           type="button"
-          onClick={() => goBack('/fee-structure')}
+          onClick={() => goBack('/profile?tab=fee-setup')}
           className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-xs active:scale-95 transition-transform"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
