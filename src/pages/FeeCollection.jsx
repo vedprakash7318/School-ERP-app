@@ -347,64 +347,208 @@ const FeeCollection = () => {
               {loadingLedger ? (
                 <FeeLedgerSkeleton />
               ) : studentLedger ? (
-                <div className="space-y-2 pt-2 border-t border-slate-200/80">
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <div className="bg-white p-2 rounded-xl border border-slate-100">
-                      <span className="text-[9px] text-slate-400 block font-medium">Due Till Date</span>
-                      <strong className="text-xs font-black text-slate-800">
-                        ₹{(studentLedger.dueTillDate ?? studentLedger.totalAnnualFee ?? 0).toLocaleString('en-IN')}
-                      </strong>
-                    </div>
-                    <div className="bg-white p-2 rounded-xl border border-slate-100">
-                      <span className="text-[9px] text-emerald-600 block font-medium">Total Paid</span>
-                      <strong className="text-xs font-black text-emerald-700">
-                        ₹{(studentLedger.totalPaid ?? 0).toLocaleString('en-IN')}
-                      </strong>
-                    </div>
-                    <div className="bg-amber-50 p-2 rounded-xl border border-amber-200">
-                      <span className="text-[9px] text-amber-700 block font-bold">Pending Due</span>
-                      <strong className="text-xs font-black text-amber-900">
-                        ₹{(studentLedger.pendingDue ?? 0).toLocaleString('en-IN')}
-                      </strong>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between text-[10px] text-slate-500 px-1">
-                    <span>
-                      {studentLedger.isPromoted ? 'Promoted' : 'Admitted'}:{' '}
-                      <strong className="text-slate-700">{studentLedger.admissionMonthLabel || 'N/A'}</strong>
-                    </span>
-                    <span>Session Total: <strong className="font-mono text-slate-700">₹{(studentLedger.applicableSessionTotal ?? studentLedger.totalAnnualFee ?? 0).toLocaleString('en-IN')}</strong></span>
-                  </div>
-                  {studentLedger.isPromoted && (
-                    <div className="text-[10px] px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 font-bold space-y-0.5">
-                      <div>
-                        {studentLedger.admissionFeeSkipped
-                          ? `Old Student • Promoted (${studentLedger.promotedFromClass || 'Prev Class'}) • Admission Fee Waived`
-                          : `Old Student • Promoted (${studentLedger.promotedFromClass || 'Prev Class'}) • Re-Admission Fee Applied`}
+                (() => {
+                  const sessionTotal =
+                    studentLedger.applicableSessionTotal ?? studentLedger.totalAnnualFee ?? 0;
+                  const dueTillToday = studentLedger.dueTillDate ?? sessionTotal;
+                  const totalPaidVal = studentLedger.totalPaid ?? 0;
+                  const dueNow = studentLedger.pendingDue ?? 0;
+                  const fullSessionBalance =
+                    studentLedger.sessionBalanceDue ?? Math.max(0, sessionTotal - totalPaidVal);
+                  const upcomingAmt =
+                    studentLedger.upcomingFeeAmount ?? Math.max(0, fullSessionBalance - dueNow);
+                  const classLabel =
+                    studentLedger.currentClassName ||
+                    (selectedStudent.classRoom
+                      ? `${selectedStudent.classRoom.name}${
+                          selectedStudent.classRoom.section
+                            ? ` - ${selectedStudent.classRoom.section}`
+                            : ''
+                        }`
+                      : 'Current Class');
+                  const sessLabel =
+                    studentLedger.sessionName ||
+                    selectedStudent.academicSession?.name ||
+                    'Current Session';
+                  const applicableMonths = studentLedger.applicableMonthsCount ?? 12;
+                  const elapsedMonths = studentLedger.elapsedApplicableMonthsCount ?? applicableMonths;
+                  const upcomingMonths = studentLedger.upcomingMonthsCount ?? 0;
+                  const oneTimeAmt = studentLedger.oneTimeFee?.feeAmount || 0;
+                  const monthlyFeeAmt = studentLedger.monthlyFeeAmount || 0;
+
+                  return (
+                    <div className="space-y-2.5 pt-2 border-t border-slate-200/80">
+                      {/* Session Scope Pill */}
+                      <div className="flex items-center justify-between gap-2 px-1">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800">
+                          {classLabel} Fee Summary
+                        </span>
+                        <span className="text-[9px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full">
+                          Session: {sessLabel}
+                        </span>
                       </div>
-                      {Array.isArray(studentLedger.promotionHistory) &&
-                        studentLedger.promotionHistory.length > 0 &&
-                        (() => {
-                          const latest =
-                            studentLedger.promotionHistory[studentLedger.promotionHistory.length - 1];
-                          const pf = latest?.previousFeeSummary;
-                          if (!pf) return null;
-                          return (
-                            <div
-                              className={`text-[9px] font-extrabold ${
-                                pf.isCleared ? 'text-emerald-700' : 'text-amber-700'
-                              }`}
-                            >
-                              {latest.fromClassName || 'Previous Class'} Fee:{' '}
-                              {pf.isCleared
-                                ? `No Due (₹${(pf.totalPaid || 0).toLocaleString('en-IN')} Paid)`
-                                : `₹${(pf.pendingDue || 0).toLocaleString('en-IN')} Pending`}
+
+                      {/* Primary 3 Cards: Session Total | Paid | Due Till Today */}
+                      <div className="grid grid-cols-3 gap-2 text-center">
+                        <div className="bg-white p-2 rounded-xl border border-slate-200/90">
+                          <span className="text-[9px] text-slate-500 block font-semibold">
+                            Session Total
+                          </span>
+                          <strong className="text-xs font-black text-slate-900">
+                            ₹{sessionTotal.toLocaleString('en-IN')}
+                          </strong>
+                          <span className="text-[8px] text-slate-400 block">
+                            {applicableMonths} mos cycle
+                          </span>
+                        </div>
+                        <div className="bg-white p-2 rounded-xl border border-slate-200/90">
+                          <span className="text-[9px] text-emerald-700 block font-semibold">
+                            Paid (This Class)
+                          </span>
+                          <strong className="text-xs font-black text-emerald-700">
+                            ₹{totalPaidVal.toLocaleString('en-IN')}
+                          </strong>
+                          <span className="text-[8px] text-slate-400 block">
+                            {sessLabel}
+                          </span>
+                        </div>
+                        <div
+                          className={`p-2 rounded-xl border ${
+                            dueNow > 0
+                              ? 'bg-amber-50 border-amber-200'
+                              : 'bg-emerald-50 border-emerald-200'
+                          }`}
+                        >
+                          <span
+                            className={`text-[9px] block font-bold ${
+                              dueNow > 0 ? 'text-amber-800' : 'text-emerald-800'
+                            }`}
+                          >
+                            Due Till Today
+                          </span>
+                          <strong
+                            className={`text-xs font-black ${
+                              dueNow > 0 ? 'text-amber-950' : 'text-emerald-900'
+                            }`}
+                          >
+                            ₹{dueNow.toLocaleString('en-IN')}
+                          </strong>
+                          <span
+                            className={`text-[8px] block font-semibold ${
+                              dueNow > 0 ? 'text-amber-700' : 'text-emerald-700'
+                            }`}
+                          >
+                            {elapsedMonths}/{applicableMonths} mos due
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Clear Mathematical Breakdown */}
+                      <div className="bg-white rounded-xl border border-slate-200/90 p-2.5 space-y-1 text-[10px]">
+                        <div className="flex items-center justify-between text-slate-600">
+                          <span>
+                            {studentLedger.isPromoted ? 'Session Start' : 'Admitted'}:{' '}
+                            <strong className="text-slate-800">
+                              {studentLedger.admissionMonthLabel || 'N/A'}
+                            </strong>
+                          </span>
+                          <span className="text-slate-500 font-semibold">How Due is Calculated</span>
+                        </div>
+
+                        {studentLedger.admissionFeeSkipped && studentLedger.skippedAdmissionAmount > 0 && (
+                          <>
+                            <div className="flex items-center justify-between text-slate-500 pt-1 border-t border-slate-100">
+                              <span>Class Standard Annual Fee</span>
+                              <span className="font-mono">
+                                ₹{(studentLedger.fullAnnualStructureFee || 0).toLocaleString('en-IN')}
+                              </span>
                             </div>
-                          );
-                        })()}
+                            <div className="flex items-center justify-between text-emerald-700 font-semibold">
+                              <span>Admission Fee Waived (Old Student)</span>
+                              <span className="font-mono">
+                                -₹{(studentLedger.skippedAdmissionAmount || 0).toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                          </>
+                        )}
+
+                        {oneTimeAmt > 0 && (
+                          <div className="flex items-center justify-between text-slate-600 pt-1 border-t border-slate-100">
+                            <span>Annual / One-Time Fee</span>
+                            <span className="font-mono font-semibold text-slate-800">
+                              ₹{oneTimeAmt.toLocaleString('en-IN')}
+                            </span>
+                          </div>
+                        )}
+
+                        {monthlyFeeAmt > 0 && (
+                          <div className="flex items-center justify-between text-slate-600">
+                            <span>
+                              Monthly Fee (₹{monthlyFeeAmt.toLocaleString('en-IN')} × {applicableMonths} mos)
+                            </span>
+                            <span className="font-mono font-semibold text-slate-800">
+                              ₹{(monthlyFeeAmt * applicableMonths).toLocaleString('en-IN')}
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between text-slate-800 font-bold pt-1 border-t border-slate-100">
+                          <span>
+                            Due Till Today ({studentLedger.dueMonthsRangeLabel || `${elapsedMonths} mos`})
+                          </span>
+                          <span className="font-mono">₹{dueTillToday.toLocaleString('en-IN')}</span>
+                        </div>
+
+                        {upcomingMonths > 0 && (
+                          <div className="flex items-center justify-between text-slate-500">
+                            <span>
+                              Upcoming Not Due Yet ({studentLedger.upcomingMonthsRangeLabel || `${upcomingMonths} mos`})
+                            </span>
+                            <span className="font-mono">₹{upcomingAmt.toLocaleString('en-IN')}</span>
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between text-slate-900 font-extrabold pt-1 border-t border-slate-100">
+                          <span>Full Session Remaining Balance</span>
+                          <span className="font-mono text-emerald-800">
+                            ₹{fullSessionBalance.toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Old Student / Previous Class Tracked Separately */}
+                      {studentLedger.isPromoted && (
+                        <div className="text-[10px] px-2.5 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 space-y-1">
+                          <div className="font-extrabold">
+                            {studentLedger.admissionFeeSkipped
+                              ? `Old Student • Promoted from ${studentLedger.promotedFromClass || 'Previous Class'} • Admission Fee Waived`
+                              : `Old Student • Promoted from ${studentLedger.promotedFromClass || 'Previous Class'} • Re-Admission Fee Applied`}
+                          </div>
+                          {Array.isArray(studentLedger.promotionHistory) &&
+                            studentLedger.promotionHistory.length > 0 &&
+                            (() => {
+                              const latest =
+                                studentLedger.promotionHistory[studentLedger.promotionHistory.length - 1];
+                              const pf = latest?.previousFeeSummary;
+                              if (!pf) return null;
+                              return (
+                                <div
+                                  className={`text-[9px] font-bold ${
+                                    pf.isCleared ? 'text-emerald-700' : 'text-amber-800'
+                                  }`}
+                                >
+                                  Previous Class ({latest.fromClassName || 'Prev'}) Record:{' '}
+                                  {pf.isCleared
+                                    ? `No Due (₹${(pf.totalPaid || 0).toLocaleString('en-IN')} Paid)`
+                                    : `₹${(pf.pendingDue || 0).toLocaleString('en-IN')} Unpaid Before Promotion (Shown separately — not included in ${classLabel} fee above)`}
+                                </div>
+                              );
+                            })()}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
+                  );
+                })()
               ) : null}
             </div>
           )}
@@ -435,6 +579,38 @@ const FeeCollection = () => {
                 className="w-full pl-8 pr-3 py-2.5 border border-slate-200 rounded-xl text-sm font-mono font-bold text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
               />
             </div>
+            {studentLedger && (studentLedger.pendingDue > 0 || studentLedger.sessionBalanceDue > 0) && (
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {studentLedger.pendingDue > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setForm((prev) => ({ ...prev, amountPaid: String(studentLedger.pendingDue) }))}
+                    className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-colors ${
+                      String(form.amountPaid) === String(studentLedger.pendingDue)
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    Due Till Today: ₹{studentLedger.pendingDue.toLocaleString('en-IN')}
+                  </button>
+                )}
+                {studentLedger.sessionBalanceDue > (studentLedger.pendingDue || 0) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((prev) => ({ ...prev, amountPaid: String(studentLedger.sessionBalanceDue) }))
+                    }
+                    className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-colors ${
+                      String(form.amountPaid) === String(studentLedger.sessionBalanceDue)
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    Full Session: ₹{studentLedger.sessionBalanceDue.toLocaleString('en-IN')}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           <div>

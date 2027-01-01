@@ -489,65 +489,112 @@ const StudentProfile = () => {
       {activeTab === 'fees' && (
         <div className="space-y-3">
           {/* Summary Strip */}
-          <div className="bg-gradient-to-r from-emerald-900 to-teal-900 text-white rounded-3xl p-4 shadow-sm space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase font-bold text-emerald-300">Annual Fee Summary</span>
-              <span
-                className={`text-[9px] font-black px-2 py-0.5 rounded-full ${
-                  (fees.pendingDue || 0) <= 0
-                    ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30'
-                    : 'bg-rose-500/20 text-rose-200 border border-rose-400/30'
-                }`}
-              >
-                {(fees.pendingDue || 0) <= 0 ? 'Dues Cleared' : 'Payment Due'}
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-2 text-center pt-1">
-              <div className="bg-white/10 rounded-2xl p-2">
-                <span className="text-[10px] text-slate-300 block">
-                  Due Till Date
-                </span>
-                <span className="text-sm font-black font-mono">
-                  ₹{(fees.dueTillDate ?? fees.totalAnnualFee ?? 0).toLocaleString('en-IN')}
-                </span>
+          {(() => {
+            const sessionTotal = fees.applicableSessionTotal ?? fees.totalAnnualFee ?? 0;
+            const dueTillToday = fees.dueTillDate ?? sessionTotal;
+            const paidVal = fees.totalPaid || 0;
+            const dueNow = fees.pendingDue || 0;
+            const fullSessionBal = fees.sessionBalanceDue ?? Math.max(0, sessionTotal - paidVal);
+            const upcomingAmt = fees.upcomingFeeAmount ?? Math.max(0, fullSessionBal - dueNow);
+            const applicableMonths = fees.applicableMonthsCount ?? 12;
+            const elapsedMonths = fees.elapsedApplicableMonthsCount ?? applicableMonths;
+            const upcomingMonths = fees.upcomingMonthsCount ?? 0;
+
+            return (
+              <div className="bg-gradient-to-r from-emerald-900 to-teal-900 text-white rounded-3xl p-4 shadow-sm space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-emerald-300 block">
+                      {fees.currentClassName || `${student.classRoom?.name || ''} - ${student.classRoom?.section || ''}`} • Session Fee
+                    </span>
+                    <span className="text-[10px] text-emerald-100/80 font-mono">
+                      Session: {fees.sessionName || student.academicSession?.name || 'Current'}
+                    </span>
+                  </div>
+                  <span
+                    className={`text-[9px] font-black px-2 py-0.5 rounded-full ${
+                      dueNow <= 0
+                        ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30'
+                        : 'bg-rose-500/20 text-rose-200 border border-rose-400/30'
+                    }`}
+                  >
+                    {dueNow <= 0 ? 'Dues Cleared' : 'Payment Due'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-center pt-1">
+                  <div className="bg-white/10 rounded-2xl p-2">
+                    <span className="text-[9px] text-slate-300 block">Session Total</span>
+                    <span className="text-sm font-black font-mono">
+                      ₹{sessionTotal.toLocaleString('en-IN')}
+                    </span>
+                    <span className="text-[8px] text-emerald-200/80 block">
+                      {applicableMonths} mos cycle
+                    </span>
+                  </div>
+                  <div className="bg-white/10 rounded-2xl p-2">
+                    <span className="text-[9px] text-slate-300 block">Total Paid</span>
+                    <span className="text-sm font-black text-emerald-300 font-mono">
+                      ₹{paidVal.toLocaleString('en-IN')}
+                    </span>
+                    <span className="text-[8px] text-emerald-200/80 block">This Class</span>
+                  </div>
+                  <div className="bg-white/10 rounded-2xl p-2">
+                    <span className="text-[9px] text-slate-300 block">Due Till Today</span>
+                    <span
+                      className={`text-sm font-black font-mono ${
+                        dueNow > 0 ? 'text-rose-300' : 'text-emerald-300'
+                      }`}
+                    >
+                      ₹{dueNow.toLocaleString('en-IN')}
+                    </span>
+                    <span className="text-[8px] text-emerald-200/80 block">
+                      {elapsedMonths}/{applicableMonths} mos due
+                    </span>
+                  </div>
+                </div>
+
+                {/* Clear Session Fee Breakdown */}
+                <div className="bg-black/20 rounded-2xl p-2.5 space-y-1 text-[10px] text-emerald-100/90 border border-white/10">
+                  {fees.admissionFeeSkipped && (fees.skippedAdmissionAmount || 0) > 0 && (
+                    <div className="flex items-center justify-between text-emerald-200">
+                      <span>Class Annual Fee (₹{(fees.fullAnnualStructureFee || 0).toLocaleString('en-IN')}) − Admission Waived</span>
+                      <span className="font-mono font-bold">-₹{(fees.skippedAdmissionAmount || 0).toLocaleString('en-IN')}</span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between">
+                    <span>Due Till Current Month ({fees.dueMonthsRangeLabel || `${elapsedMonths} mos`})</span>
+                    <span className="font-mono font-bold text-white">₹{dueTillToday.toLocaleString('en-IN')}</span>
+                  </div>
+                  {upcomingMonths > 0 && (
+                    <div className="flex items-center justify-between text-emerald-200/80">
+                      <span>Upcoming Not Due Yet ({fees.upcomingMonthsRangeLabel || `${upcomingMonths} mos`})</span>
+                      <span className="font-mono">₹{upcomingAmt.toLocaleString('en-IN')}</span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between pt-1 border-t border-white/10 font-extrabold text-white">
+                    <span>Full Session Remaining Balance</span>
+                    <span className="font-mono">₹{fullSessionBal.toLocaleString('en-IN')}</span>
+                  </div>
+                </div>
+
+                {fees.admissionMonthLabel && (
+                  <div className="flex items-center justify-between text-[10px] text-emerald-200/90 pt-0.5">
+                    <span>
+                      {fees.isPromoted
+                        ? `Promoted${fees.promotedFromClass ? ` (${fees.promotedFromClass})` : ''}: ${fees.admissionMonthLabel}`
+                        : `Admitted: ${fees.admissionMonthLabel}`}
+                    </span>
+                    {fees.isPromoted && (
+                      <span className="font-bold">
+                        {fees.admissionFeeSkipped ? 'Admission Fee Waived' : 'Re-Admission Applied'}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
-              <div className="bg-white/10 rounded-2xl p-2">
-                <span className="text-[10px] text-slate-300 block">Total Paid</span>
-                <span className="text-sm font-black text-emerald-300 font-mono">
-                  ₹{(fees.totalPaid || 0).toLocaleString('en-IN')}
-                </span>
-              </div>
-              <div className="bg-white/10 rounded-2xl p-2">
-                <span className="text-[10px] text-slate-300 block">Balance Pending</span>
-                <span
-                  className={`text-sm font-black font-mono ${
-                    (fees.pendingDue || 0) > 0 ? 'text-rose-300' : 'text-emerald-300'
-                  }`}
-                >
-                  ₹{(fees.pendingDue || 0).toLocaleString('en-IN')}
-                </span>
-              </div>
-            </div>
-            {fees.admissionMonthLabel && (
-              <div className="flex items-center justify-between text-[10px] text-emerald-200/90 pt-1 border-t border-white/10">
-                <span>
-                  {fees.isPromoted
-                    ? `Promoted${fees.promotedFromClass ? ` (${fees.promotedFromClass})` : ''}: ${fees.admissionMonthLabel}`
-                    : `Admitted: ${fees.admissionMonthLabel}`}
-                </span>
-                <span>Session Total: ₹{(fees.applicableSessionTotal ?? fees.totalAnnualFee ?? 0).toLocaleString('en-IN')}</span>
-              </div>
-            )}
-            {fees.isPromoted && (
-              <div className="text-[10px] px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 flex items-center justify-between">
-                <span className="font-bold text-emerald-200">
-                  {fees.admissionFeeSkipped
-                    ? `Promoted Student • Admission Fee Waived (-₹${(fees.skippedAdmissionAmount || 0).toLocaleString('en-IN')})`
-                    : 'Promoted Student • Re-Admission Fee Applied'}
-                </span>
-              </div>
-            )}
-          </div>
+            );
+          })()}
 
           {/* Previous Class Fee Clearance Status (For Promoted / Old Students) */}
           {fees.isPromoted && (fees.promotionHistory?.length > 0 || fees.promotedFromClass) && (
