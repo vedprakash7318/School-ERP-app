@@ -835,17 +835,17 @@ const Profile = () => {
                   ? 'bg-rose-100 text-rose-800 border border-rose-300'
                   : 'bg-emerald-100 text-emerald-800',
               },
-              {
-                id: 'public-links',
-                title: 'Public Portal Links',
-                subtitle: 'Online Admission & Staff recruitment portal links',
-                icon: Globe,
-                color: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                badge: 'Public',
-                badgeColor: 'bg-emerald-100 text-emerald-800',
-              },
             ]
           : []),
+        {
+          id: 'public-links',
+          title: 'Public Portal Links',
+          subtitle: 'Online Admission & Staff recruitment portal links',
+          icon: Globe,
+          color: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          badge: 'Public',
+          badgeColor: 'bg-emerald-100 text-emerald-800',
+        },
         {
           id: 'privacy',
           title: 'Privacy',
