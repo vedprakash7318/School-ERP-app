@@ -47,6 +47,8 @@ const ClassDetail = () => {
   const [targetClassId, setTargetClassId] = useState('');
   const [targetSessionId, setTargetSessionId] = useState('');
   const [selectedStudentIds, setSelectedStudentIds] = useState([]);
+  const [promotionEligibility, setPromotionEligibility] = useState({});
+  const [loadingEligibility, setLoadingEligibility] = useState(false);
   const [promotingClass, setPromotingClass] = useState(false);
   const [schoolPolicy, setSchoolPolicy] = useState(false);
   const [teacherModalOpen, setTeacherModalOpen] = useState(false);
@@ -154,13 +156,16 @@ const ClassDetail = () => {
 
   const openBulkPromoteModal = async () => {
     if (!canPromoteClass) return;
-    setSelectedStudentIds(students.map((s) => s.id || s._id));
+    setSelectedStudentIds([]);
+    setPromotionEligibility({});
+    setLoadingEligibility(true);
     setPromoteModalOpen(true);
     try {
-      const [clsRes, sessRes, settingsRes] = await Promise.all([
+      const [clsRes, sessRes, settingsRes, eligRes] = await Promise.all([
         api.get('/school-admin/classes', { params: { limit: 100 } }),
         api.get('/school-admin/sessions'),
         api.get('/school-admin/settings').catch(() => ({ data: { success: false } })),
+        api.get(`/school-admin/classes/${id}/promotion-eligibility`).catch(() => ({ data: { success: false } })),
       ]);
       const clsList = clsRes.data.success ? clsRes.data.data || [] : [];
       const sessList = sessRes.data.success ? sessRes.data.data || [] : [];
@@ -169,16 +174,26 @@ const ClassDetail = () => {
       if (settingsRes.data?.success) {
         setSchoolPolicy(Boolean(settingsRes.data.data?.chargeAdmissionFeeOnPromotion));
       }
+      const eligMap = eligRes.data?.success ? eligRes.data.data || {} : {};
+      setPromotionEligibility(eligMap);
+      const eligibleIds = students
+        .map((s) => s.id || s._id)
+        .filter((sid) => (eligMap[sid] ? eligMap[sid].isEligible : true));
+      setSelectedStudentIds(eligibleIds);
       const nextCls = clsList.find((c) => (c.id || c._id) !== id);
       const activeSess = sessList.find((s) => s.isActive) || sessList[0];
       setTargetClassId(nextCls ? nextCls.id || nextCls._id : '');
       setTargetSessionId(activeSess ? activeSess.id || activeSess._id : '');
     } catch (err) {
       toast.error('Failed to load classes for bulk promotion');
+    } finally {
+      setLoadingEligibility(false);
     }
   };
 
   const toggleStudentSelection = (sid) => {
+    const elig = promotionEligibility[sid];
+    if (elig && !elig.isEligible) return;
     setSelectedStudentIds((prev) =>
       prev.includes(sid) ? prev.filter((item) => item !== sid) : [...prev, sid]
     );
@@ -661,53 +676,97 @@ const ClassDetail = () => {
             </div>
 
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase text-slate-600">
-                  Students ({selectedStudentIds.length}/{students.length} Selected)
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedStudentIds(
-                      selectedStudentIds.length === students.length
-                        ? []
-                        : students.map((s) => s.id || s._id)
-                    )
-                  }
-                  className="text-[10px] font-extrabold text-indigo-700 hover:underline"
-                >
-                  {selectedStudentIds.length === students.length ? 'Deselect All' : 'Select All'}
-                </button>
-              </div>
-
-              <div className="max-h-44 overflow-y-auto border border-slate-200 rounded-2xl divide-y divide-slate-100 bg-slate-50/50">
-                {students.map((s) => {
-                  const sid = s.id || s._id;
-                  const checked = selectedStudentIds.includes(sid);
-                  return (
-                    <button
-                      key={sid}
-                      type="button"
-                      onClick={() => toggleStudentSelection(sid)}
-                      className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-white transition-colors"
-                    >
-                      <div className="min-w-0">
-                        <span className="font-bold text-slate-900 block truncate">
-                          {s.firstName} {s.lastName}
-                        </span>
-                        <span className="text-[10px] text-slate-500 font-mono">
-                          Roll #{s.rollNo} • Adm: {s.admissionNo}
-                        </span>
-                      </div>
-                      {checked ? (
-                        <CheckSquare className="w-4 h-4 text-indigo-600 flex-shrink-0" />
-                      ) : (
-                        <Square className="w-4 h-4 text-slate-300 flex-shrink-0" />
+              {(() => {
+                const eligibleIds = students
+                  .map((s) => s.id || s._id)
+                  .filter((sid) => (promotionEligibility[sid] ? promotionEligibility[sid].isEligible : true));
+                const unpaidCount = students.length - eligibleIds.length;
+                return (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold uppercase text-slate-600">
+                        Students ({selectedStudentIds.length}/{eligibleIds.length} Eligible)
+                      </span>
+                      {eligibleIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedStudentIds(
+                              selectedStudentIds.length === eligibleIds.length ? [] : eligibleIds
+                            )
+                          }
+                          className="text-[10px] font-extrabold text-indigo-700 hover:underline"
+                        >
+                          {selectedStudentIds.length === eligibleIds.length ? 'Deselect All' : 'Select All Paid'}
+                        </button>
                       )}
-                    </button>
-                  );
-                })}
-              </div>
+                    </div>
+
+                    {unpaidCount > 0 && (
+                      <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 text-[10px] font-bold text-amber-900">
+                        {unpaidCount} student{unpaidCount > 1 ? 's have' : ' has'} unpaid session fees and cannot be promoted until 100% fee payment is completed.
+                      </div>
+                    )}
+
+                    <div className="max-h-48 overflow-y-auto border border-slate-200 rounded-2xl divide-y divide-slate-100 bg-slate-50/50">
+                      {loadingEligibility ? (
+                        <div className="p-3 text-center text-[11px] text-slate-500">
+                          Checking full session fee clearance...
+                        </div>
+                      ) : (
+                        students.map((s) => {
+                          const sid = s.id || s._id;
+                          const elig = promotionEligibility[sid];
+                          const isLocked = Boolean(elig && !elig.isEligible);
+                          const checked = !isLocked && selectedStudentIds.includes(sid);
+                          return (
+                            <div
+                              key={sid}
+                              onClick={() => !isLocked && toggleStudentSelection(sid)}
+                              className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left transition-colors ${
+                                isLocked ? 'bg-rose-50/50 cursor-not-allowed' : 'hover:bg-white cursor-pointer'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <span className="font-bold text-slate-900 block truncate">
+                                  {s.firstName} {s.lastName}
+                                </span>
+                                <span className="text-[10px] text-slate-500 font-mono block">
+                                  Roll #{s.rollNo} • Adm: {s.admissionNo}
+                                </span>
+                                {isLocked && (
+                                  <div className="flex items-center gap-2 mt-0.5">
+                                    <span className="text-[9px] font-black text-rose-700">
+                                      ₹{(elig.sessionBalanceDue || 0).toLocaleString('en-IN')} Due
+                                    </span>
+                                    <Link
+                                      to={`/fees/collect?studentId=${sid}`}
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="text-[9px] font-extrabold text-emerald-700 underline"
+                                    >
+                                      Collect Fee &rarr;
+                                    </Link>
+                                  </div>
+                                )}
+                              </div>
+                              {isLocked ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[9px] font-black border border-rose-200 flex-shrink-0">
+                                  <Lock className="w-2.5 h-2.5" />
+                                  <span>Fee Due</span>
+                                </span>
+                              ) : checked ? (
+                                <CheckSquare className="w-4 h-4 text-indigo-600 flex-shrink-0" />
+                              ) : (
+                                <Square className="w-4 h-4 text-slate-300 flex-shrink-0" />
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </>
+                );
+              })()}
             </div>
 
             <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-[11px]">

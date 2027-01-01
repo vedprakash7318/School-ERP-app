@@ -1067,105 +1067,145 @@ const StudentProfile = () => {
       )}
 
       {/* Class Promotion Modal (e.g. LKG -> UKG) */}
-      {promoteModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
-          <form
-            onSubmit={handlePromoteSubmit}
-            className="w-full max-w-[400px] bg-white rounded-3xl p-4 shadow-2xl border border-slate-200 space-y-3 max-h-[88vh] overflow-y-auto text-xs"
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <div>
-                <h3 className="text-sm font-black text-slate-900">Promote Student to Next Class</h3>
-                <p className="text-[10px] text-slate-500">
-                  Current: {student.classRoom?.name} - {student.classRoom?.section}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPromoteModalOpen(false)}
-                className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-bold text-slate-600 mb-1">Next Class *</label>
-              <select
-                required
-                value={promoForm.targetClassId}
-                onChange={(e) => setPromoForm({ ...promoForm, targetClassId: e.target.value })}
-                className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800"
-              >
-                <option value="">-- Select Next Class --</option>
-                {promoClasses.map((c) => {
-                  const cid = c.id || c._id;
-                  const isCurrent = cid === (student.classRoom?._id || student.classRoom?.id);
-                  return (
-                    <option key={cid} value={cid} disabled={isCurrent}>
-                      {c.name} - {c.section}{isCurrent ? ' (Current Class)' : ''}
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-[10px] font-bold text-slate-600 mb-1">Academic Session</label>
-                <select
-                  value={promoForm.targetSessionId}
-                  onChange={(e) => setPromoForm({ ...promoForm, targetSessionId: e.target.value })}
-                  className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold"
+      {promoteModalOpen && (() => {
+        const sessionRemaining = fees.sessionBalanceDue ?? Math.max(0, (fees.applicableSessionTotal ?? 0) - (fees.totalPaid || 0));
+        const isFeeUnpaid = sessionRemaining > 0;
+        return (
+          <div className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+            <form
+              onSubmit={handlePromoteSubmit}
+              className="w-full max-w-[400px] bg-white rounded-3xl p-4 shadow-2xl border border-slate-200 space-y-3 max-h-[88vh] overflow-y-auto text-xs"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <div>
+                  <h3 className="text-sm font-black text-slate-900">Promote Student to Next Class</h3>
+                  <p className="text-[10px] text-slate-500">
+                    Current: {student.classRoom?.name} - {student.classRoom?.section}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPromoteModalOpen(false)}
+                  className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600"
                 >
-                  {promoSessions.map((s) => (
-                    <option key={s.id || s._id} value={s.id || s._id}>
-                      {s.name}{s.isActive ? ' (Active)' : ''}
-                    </option>
-                  ))}
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {isFeeUnpaid && (
+                <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 space-y-2">
+                  <div className="flex items-start gap-2">
+                    <Lock className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-rose-950">
+                        Promotion Locked — Full Fee Payment Required
+                      </p>
+                      <p className="text-[10px] font-semibold text-rose-800 mt-0.5">
+                        Remaining Full Session Balance: <strong>₹{sessionRemaining.toLocaleString('en-IN')}</strong>{' '}
+                        (Paid ₹{(fees.totalPaid || 0).toLocaleString('en-IN')} of ₹{(fees.applicableSessionTotal ?? fees.totalAnnualFee ?? 0).toLocaleString('en-IN')})
+                      </p>
+                    </div>
+                  </div>
+                  {!isTeacherOrStaff && (
+                    <Link
+                      to={`/fees/collect?studentId=${student._id || student.id}`}
+                      onClick={() => setPromoteModalOpen(false)}
+                      className="w-full py-2 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-[11px] rounded-xl flex items-center justify-center gap-1.5 shadow-xs"
+                    >
+                      <CreditCard className="w-3.5 h-3.5" />
+                      <span>Collect Remaining Fee (₹{sessionRemaining.toLocaleString('en-IN')}) &rarr;</span>
+                    </Link>
+                  )}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-600 mb-1">Next Class *</label>
+                <select
+                  required
+                  disabled={isFeeUnpaid}
+                  value={promoForm.targetClassId}
+                  onChange={(e) => setPromoForm({ ...promoForm, targetClassId: e.target.value })}
+                  className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800 disabled:opacity-50"
+                >
+                  <option value="">-- Select Next Class --</option>
+                  {promoClasses.map((c) => {
+                    const cid = c.id || c._id;
+                    const isCurrent = cid === (student.classRoom?._id || student.classRoom?.id);
+                    return (
+                      <option key={cid} value={cid} disabled={isCurrent}>
+                        {c.name} - {c.section}{isCurrent ? ' (Current Class)' : ''}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
-              <div>
-                <label className="block text-[10px] font-bold text-slate-600 mb-1">New Roll No (Optional)</label>
-                <input
-                  type="text"
-                  placeholder="Auto-assign next"
-                  value={promoForm.rollNo}
-                  onChange={(e) => setPromoForm({ ...promoForm, rollNo: e.target.value })}
-                  className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono"
-                />
-              </div>
-            </div>
 
-            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-[11px]">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-600">Re-Admission Admission Fee:</span>
-                <span
-                  className={`font-black px-2 py-0.5 rounded-md border text-[10px] ${
-                    profile.school?.chargeAdmissionFeeOnPromotion
-                      ? 'bg-amber-50 text-amber-800 border-amber-200'
-                      : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                  }`}
-                >
-                  {profile.school?.chargeAdmissionFeeOnPromotion ? 'YES (Included)' : 'NO (Regular Fee Only)'}
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 mb-1">Academic Session</label>
+                  <select
+                    disabled={isFeeUnpaid}
+                    value={promoForm.targetSessionId}
+                    onChange={(e) => setPromoForm({ ...promoForm, targetSessionId: e.target.value })}
+                    className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold disabled:opacity-50"
+                  >
+                    {promoSessions.map((s) => (
+                      <option key={s.id || s._id} value={s.id || s._id}>
+                        {s.name}{s.isActive ? ' (Active)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 mb-1">New Roll No (Optional)</label>
+                  <input
+                    type="text"
+                    disabled={isFeeUnpaid}
+                    placeholder="Auto-assign next"
+                    value={promoForm.rollNo}
+                    onChange={(e) => setPromoForm({ ...promoForm, rollNo: e.target.value })}
+                    className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono disabled:opacity-50"
+                  />
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-[11px]">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-600">Re-Admission Admission Fee:</span>
+                  <span
+                    className={`font-black px-2 py-0.5 rounded-md border text-[10px] ${
+                      profile.school?.chargeAdmissionFeeOnPromotion
+                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                        : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    }`}
+                  >
+                    {profile.school?.chargeAdmissionFeeOnPromotion ? 'YES (Included)' : 'NO (Regular Fee Only)'}
+                  </span>
+                </div>
+                <p className="text-[10px] text-slate-500">
+                  Promotion is allowed only after 100% of current session fees are paid.
+                </p>
+              </div>
+
+              <button
+                type="submit"
+                disabled={promoting || isFeeUnpaid || !promoForm.targetClassId}
+                className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-black rounded-2xl flex items-center justify-center gap-1.5 shadow-md"
+              >
+                <ArrowUpRight className="w-4 h-4" />
+                <span>
+                  {isFeeUnpaid
+                    ? 'Full Fee Payment Required'
+                    : promoting
+                    ? 'Promoting Student...'
+                    : 'Confirm Promotion'}
                 </span>
-              </div>
-              <p className="text-[10px] text-slate-500">
-                Monthly fees apply for the full session starting April (set YES/NO in Settings).
-              </p>
-            </div>
-
-            <button
-              type="submit"
-              disabled={promoting}
-              className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-black rounded-2xl flex items-center justify-center gap-1.5 shadow-md"
-            >
-              <ArrowUpRight className="w-4 h-4" />
-              <span>{promoting ? 'Promoting Student...' : 'Confirm Promotion'}</span>
-            </button>
-          </form>
-        </div>
-      )}
+              </button>
+            </form>
+          </div>
+        );
+      })()}
     </div>
   );
 };
