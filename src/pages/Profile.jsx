@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
 import { ProfileSkeleton, CardListSkeleton } from '../components/SkeletonLoader';
-import { getCached, setCached } from '../utils/fastCache';
+import { getCached, setCached, clearFastCache } from '../utils/fastCache';
 import { resolveAssetUrl, prepareLogoDataUrl } from '../utils/assetUrl';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import {
@@ -91,6 +91,7 @@ const Profile = () => {
       null
   );
   const [sessionsList, setSessionsList] = useState(cachedSessions || []);
+  const [trashCount, setTrashCount] = useState(0);
   const [loadingFeeStructures, setLoadingFeeStructures] = useState(false);
 
   // Student metrics state (Accessible directly in Profile)
@@ -307,6 +308,16 @@ const Profile = () => {
         })
         .catch(() => {});
 
+      if (isAdminOwner) {
+        api.get('/school-admin/trash')
+          .then((trashRes) => {
+            if (trashRes.data.success) {
+              setTrashCount(trashRes.data.counts?.total || 0);
+            }
+          })
+          .catch(() => {});
+      }
+
       await settingsPromise;
     } catch (err) {
       console.error('Failed to load profile data', err);
@@ -340,6 +351,7 @@ const Profile = () => {
     try {
       const res = await api.delete(`/school-admin/fee-structures/${id}`);
       if (res.data.success) {
+        clearFastCache();
         fetchFeeStructures();
       }
     } catch (err) {
@@ -834,6 +846,16 @@ const Profile = () => {
                 badgeColor: isSubscriptionExpired
                   ? 'bg-rose-100 text-rose-800 border border-rose-300'
                   : 'bg-emerald-100 text-emerald-800',
+              },
+              {
+                id: 'trash',
+                title: 'Trash',
+                subtitle: 'View deactivated data & restore anytime',
+                icon: Trash2,
+                color: 'bg-rose-50 text-rose-700 border-rose-200',
+                badge: trashCount > 0 ? `${trashCount} Items` : 'Empty',
+                badgeColor: trashCount > 0 ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600',
+                to: '/trash',
               },
             ]
           : []),
