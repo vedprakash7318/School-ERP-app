@@ -100,10 +100,10 @@ const Attendance = () => {
       user?.permissions?.attendance !== 'READ');
 
   const isAdminOwner = ['SUPER_ADMIN', 'SCHOOL_ADMIN'].includes(user?.role);
-  const hasSelfAttendance = ['STAFF', 'TEACHER', 'PRINCIPAL'].includes(user?.role);
+  const hasSelfAttendance = ['STAFF', 'TEACHER'].includes(user?.role);
 
   const [activeTab, setActiveTab] = useState(
-    ['STAFF', 'TEACHER'].includes(user?.role) ? 'self' : canManage ? 'daily' : 'self'
+    hasSelfAttendance ? 'self' : canManage ? 'daily' : 'self'
   );
   const [config, setConfig] = useState(null);
 
@@ -1235,7 +1235,7 @@ const Attendance = () => {
                           {s.status.replace('_', ' ')}
                         </span>
 
-                        {s.canMarkRow && (
+                        {s.canMarkRow ? (
                           <button
                             type="button"
                             onClick={() => openEditModal(s)}
@@ -1254,6 +1254,26 @@ const Attendance = () => {
                               </span>
                             )}
                           </button>
+                        ) : (
+                          <div className="flex items-center gap-1">
+                            {s.kind === 'PRINCIPAL' && (
+                              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-slate-100 text-slate-600 border border-slate-200 text-[9px] font-bold">
+                                <Lock className="w-2.5 h-2.5" />
+                                <span>Owner Only</span>
+                              </span>
+                            )}
+                            {historyCount > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(s)}
+                                title="View Audit History"
+                                className="px-2 py-1 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-[9px] font-black inline-flex items-center gap-1"
+                              >
+                                <History className="w-3 h-3" />
+                                <span>{historyCount}</span>
+                              </button>
+                            )}
+                          </div>
                         )}
                       </div>
                     </div>
@@ -1292,8 +1312,19 @@ const Attendance = () => {
                               }`
                             : s.attendance
                             ? `Marked (${s.attendance.markType?.replace('_', ' ')})`
+                            : s.kind === 'PRINCIPAL'
+                            ? 'Marked by School Owner only'
                             : 'Waiting for self check-in'}
                         </span>
+                        {s.attendance?.markedByName && (
+                          <span className="text-[9px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
+                            By: {s.attendance.markedByName} (
+                            {s.attendance.markedByRole === 'SCHOOL_ADMIN'
+                              ? 'Owner'
+                              : s.attendance.markedByRole || 'Staff'}
+                            )
+                          </span>
+                        )}
                         {s.attendance?.checkInTime && (
                           <LiveWorkTimer
                             compact
@@ -1856,70 +1887,72 @@ const Attendance = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSaveEdit} className="space-y-3">
-              <div>
-                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1.5">
-                  Mark / Update Attendance
-                </label>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {['PRESENT', 'HALF_DAY', 'LEAVE', 'ABSENT'].map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setEditStatus(st)}
-                      className={`py-2 px-2.5 rounded-xl border text-xs font-extrabold transition-all ${
-                        editStatus === st
-                          ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-slate-50 text-slate-600 border-slate-200'
-                      }`}
-                    >
-                      {st.replace('_', ' ')}
-                    </button>
-                  ))}
+            {editingRow.canMarkRow !== false && (
+              <form onSubmit={handleSaveEdit} className="space-y-3">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1.5">
+                    Mark / Update Attendance
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {['PRESENT', 'HALF_DAY', 'LEAVE', 'ABSENT'].map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setEditStatus(st)}
+                        className={`py-2 px-2.5 rounded-xl border text-xs font-extrabold transition-all ${
+                          editStatus === st
+                            ? 'bg-slate-900 text-white border-slate-900'
+                            : 'bg-slate-50 text-slate-600 border-slate-200'
+                        }`}
+                      >
+                        {st.replace('_', ' ')}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-[10px] font-bold text-slate-600 mb-1">
-                  Reason / Remarks
-                </label>
-                <input
-                  type="text"
-                  placeholder="Why is attendance being updated?"
-                  value={editReason}
-                  onChange={(e) => setEditReason(e.target.value)}
-                  className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl"
-                />
-              </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 mb-1">
+                    Reason / Remarks
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Why is attendance being updated?"
+                    value={editReason}
+                    onChange={(e) => setEditReason(e.target.value)}
+                    className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                  />
+                </div>
 
-              <button
-                type="submit"
-                disabled={savingEdit}
-                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl flex items-center justify-center gap-1.5 shadow-md"
-              >
-                <Save className="w-4 h-4" />
-                <span>{savingEdit ? 'Updating...' : 'Save Attendance Update'}</span>
-              </button>
-            </form>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-black rounded-2xl flex items-center justify-center gap-1.5 shadow-md"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{savingEdit ? 'Updating...' : 'Save Attendance Update'}</span>
+                </button>
+              </form>
+            )}
 
             {/* Update Audit History */}
             <div className="pt-2 border-t border-slate-100 space-y-2">
               <div className="flex items-center gap-1.5 text-[11px] font-black text-slate-800">
                 <History className="w-3.5 h-3.5 text-indigo-600" />
-                <span>Update Audit History</span>
+                <span>Action &amp; Audit History</span>
               </div>
 
               {(!editingRow.attendance?.editHistory ||
                 editingRow.attendance.editHistory.length === 0) ? (
-                <p className="text-[11px] text-slate-400">No admin edits recorded for this day.</p>
+                <p className="text-[11px] text-slate-400">No actions recorded for this day yet.</p>
               ) : (
-                <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                <div className="space-y-1.5 max-h-48 overflow-y-auto">
                   {editingRow.attendance.editHistory.map((h, i) => (
                     <div
                       key={i}
                       className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-0.5 text-[11px]"
                     >
-                      <div className="flex items-center justify-between font-bold text-slate-800">
+                      <div className="flex items-center justify-between font-bold text-slate-800 gap-2">
                         <span>
                           {h.previousStatus} &rarr; {h.newStatus}
                         </span>
@@ -1932,9 +1965,17 @@ const Attendance = () => {
                           })}
                         </span>
                       </div>
-                      <p className="text-[10px] text-slate-500">
-                        Updated by <strong>{h.updatedByName || 'Admin'}</strong> ({h.updatedByRole})
-                      </p>
+                      <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                        <span>
+                          By <strong>{h.updatedByName || 'Admin'}</strong> (
+                          {h.updatedByRole === 'SCHOOL_ADMIN' ? 'Owner' : h.updatedByRole})
+                        </span>
+                        {h.actionType && (
+                          <span className="px-1.5 py-0.2 rounded bg-white border border-slate-200 text-[9px] font-bold text-slate-600">
+                            {h.actionType.replace(/_/g, ' ')}
+                          </span>
+                        )}
+                      </div>
                       {h.reason && <p className="text-[10px] text-slate-600 italic">"{h.reason}"</p>}
                     </div>
                   ))}
